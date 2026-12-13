@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ESTADOS, COLOR, avance, totalPedido, costoPedido, num, mxn, fechaLarga } from './calc'
-import { Icon, Modal, Estado, Alerta, Progreso } from './ui'
+import { ESTADOS, COLOR, COLOR_PLACA, avance, totalPedido, costoPedido, num, mxn, fechaLarga, fotoDe, placasDeItem } from './calc'
+import { Icon, Modal, Estado, Alerta, Progreso, Foto } from './ui'
 
 export function Detalle({ ped, datos, onCerrar, onEstado, onAvance, onEditar, onBorrar }) {
   const av = avance(ped), tot = totalPedido(ped), cost = costoPedido(ped, datos.productos, datos.ajustes)
@@ -19,6 +19,7 @@ export function Detalle({ ped, datos, onCerrar, onEstado, onAvance, onEditar, on
       <ul className="items">
         {ped.items.map(i => (
           <li key={i.id}>
+            <Foto src={fotoDe(datos.productos.find(p => p.id === i.producto_id))} cls="foto it-foto" />
             <div className="it-t">
               <b>{i.cantidad} × {i.producto}</b>
               {i.personalizacion && <small>{i.personalizacion}</small>}
@@ -30,6 +31,13 @@ export function Detalle({ ped, datos, onCerrar, onEstado, onAvance, onEditar, on
               <button onClick={() => onAvance(i.id, i.hechas + 1)} disabled={i.hechas >= i.cantidad} aria-label="Más"><Icon n="mas" s={16} /></button>
             </div>
             <Progreso pct={(i.hechas / i.cantidad) * 100} color={i.hechas >= i.cantidad ? 'var(--verde)' : null} />
+            {placasDeItem(datos.placas, i.id).length > 0 && (
+              <div className="it-placas">
+                {placasDeItem(datos.placas, i.id).map(({ placa, cantidad }) => (
+                  <span key={placa.id} className={`chip-placa st-${COLOR_PLACA[placa.estado]}`} title={placa.estado}><Icon n="cola" s={13} />{placa.nombre} ×{cantidad}<em>{placa.estado}</em></span>
+                ))}
+              </div>
+            )}
           </li>
         ))}
         {!ped.items.length && <li className="sub">Sin renglones.</li>}
@@ -94,7 +102,9 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
         <fieldset className="renglones">
           <legend>Renglones</legend>
           {f.items.map(i => (
-            <div key={i._k} className="renglon">
+            <div key={i._k} className="renglon-w">
+            <Foto src={fotoDe(datos.productos.find(p => p.id === i.producto_id))} cls="foto reng-foto" />
+            <div className="renglon">
               <select value={i.producto_id || ''} onChange={e => elegir(i._k, e.target.value)} aria-label="Producto del catálogo">
                 <option value="">Otro / a la medida</option>
                 {datos.productos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
@@ -104,6 +114,7 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
               <input className="pr" type="number" min="0" step="any" inputMode="decimal" placeholder="Precio c/u" value={i.precio_unitario} onChange={e => setItem(i._k, 'precio_unitario', e.target.value)} aria-label="Precio unitario" />
               <input className="pers" placeholder="Personalización (nombres…)" value={i.personalizacion} onChange={e => setItem(i._k, 'personalizacion', e.target.value)} aria-label="Personalización" />
               <button type="button" className="icono" onClick={() => setF({ ...f, items: f.items.filter(x => x._k !== i._k) })} aria-label="Quitar renglón"><Icon n="basura" s={18} /></button>
+            </div>
             </div>
           ))}
           <button type="button" className="btn" onClick={() => setF({ ...f, items: [...f.items, nuevoItem()] })}><Icon n="mas" s={18} />Agregar renglón</button>

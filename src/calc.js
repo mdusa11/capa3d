@@ -75,3 +75,41 @@ export function resumen(datos) {
     gananciaMes: (meses[hoyISO().slice(0, 7)]?.ingresos || 0) - (meses[hoyISO().slice(0, 7)]?.costos || 0),
   }
 }
+
+// Fotos y placas
+export const fotoDe = p => p?.foto_data || p?.foto || null
+
+export const indiceItems = datos => {
+  const m = new Map()
+  for (const p of datos.pedidos) for (const i of p.items) m.set(i.id, { pedido: p, item: i })
+  return m
+}
+export const placasDeItem = (placas, itemId) =>
+  (placas || []).flatMap(p => { const x = p.items.find(i => i.item_id === itemId); return x ? [{ placa: p, cantidad: x.cantidad }] : [] })
+
+export const fmtDur = min => {
+  const m = Math.max(0, Math.round(min)), h = Math.floor(m / 60)
+  return h ? `${h} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')} min` : ''}` : `${m % 60} min`
+}
+export const fmtHora = t => {
+  const d = new Date(t), hoy = new Date(), m = new Date(hoy.getTime() + 864e5)
+  const hh = d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s/g, ' ').replace(/\./g, '').toLowerCase()
+  if (d.toDateString() === hoy.toDateString()) return `hoy ${hh}`
+  if (d.toDateString() === m.toDateString()) return `mañana ${hh}`
+  return `${d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')} ${hh}`
+}
+
+export const ESTADOS_PLACA = ['En cola', 'Imprimiendo', 'Terminada', 'Falló']
+export const COLOR_PLACA = { 'En cola': 'pend', Imprimiendo: 'imp', Terminada: 'listo', 'Falló': 'canc' }
+
+// Cadena de horarios: cada placa en cola empieza al terminar la anterior + margen.
+export function cadenaCola(placas, ahora, margenMin) {
+  const imp = placas.filter(p => p.estado === 'Imprimiendo' && p.inicio)
+  let t = ahora
+  if (imp.length) t = Math.max(ahora, ...imp.map(p => new Date(p.inicio).getTime() + p.minutos * 6e4 + margenMin * 6e4))
+  return placas.filter(p => p.estado === 'En cola').sort((a, b) => a.orden - b.orden).map(p => {
+    const ini = t, fin = t + p.minutos * 6e4
+    t = fin + margenMin * 6e4
+    return { p, ini, fin }
+  })
+}

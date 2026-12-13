@@ -1,12 +1,17 @@
 import { useState } from 'react'
-import { FLUJO, ESTADOS, COLOR, avance, totalPedido, num, mxn, fechaLarga, porEntrega } from './calc'
-import { Icon, Estado, Alerta, Progreso, Vacio, motion, AnimatePresence, useAncho } from './ui'
+import { FLUJO, ESTADOS, COLOR, avance, totalPedido, num, mxn, fechaLarga, porEntrega, fotoDe } from './calc'
+import { Icon, Estado, Alerta, Progreso, Vacio, Foto, motion, AnimatePresence, useAncho } from './ui'
 
-function Tarjeta({ p, onAbrir, onEstado }) {
+function Tarjeta({ p, productos, onAbrir, onEstado }) {
   const av = avance(p), tot = totalPedido(p), deb = Math.max(tot - num(p.pagado), 0)
   const i = ESTADOS.indexOf(p.estado)
   const prev = i > 0 && i <= 3 ? ESTADOS[i - 1] : null
   const sig = i < 3 ? ESTADOS[i + 1] : null
+  const vistos = new Set(), fotos = []
+  for (const x of p.items) {
+    const pr = productos.find(q => q.id === x.producto_id), k = pr?.id || x.producto
+    if (!vistos.has(k)) { vistos.add(k); fotos.push({ k, src: fotoDe(pr), n: pr?.nombre || x.producto }) }
+  }
   const resumen = p.items.map(x => `${x.cantidad} ${x.producto}`).join(' · ')
   return (
     <motion.article layout="position" className={`tarjeta st-${COLOR[p.estado]}`} draggable
@@ -17,6 +22,12 @@ function Tarjeta({ p, onAbrir, onEstado }) {
         <h3>{p.cliente}</h3>
         <Alerta ped={p} />
       </div>
+      {fotos.length > 0 && (
+        <div className="t-fotos" aria-hidden="true">
+          {fotos.slice(0, 6).map(f => <Foto key={f.k} src={f.src} cls="foto mini" />)}
+          {fotos.length > 6 && <span className="mas-fotos">+{fotos.length - 6}</span>}
+        </div>
+      )}
       <p className="t-res">{resumen || 'Sin renglones'}</p>
       <div className="t-fila t-meta">
         <span>{fechaLarga(p.entrega)}</span>
@@ -78,7 +89,7 @@ export default function Tablero({ datos, onAbrir, onEstado, onNuevo }) {
               {!movil && <header className="col-cab"><Estado e={e} /><b>{lista.length}</b></header>}
               <div className="col-lista">
                 <AnimatePresence initial={false}>
-                  {lista.map(p => <Tarjeta key={p.id} p={p} onAbrir={onAbrir} onEstado={onEstado} />)}
+                  {lista.map(p => <Tarjeta key={p.id} p={p} productos={datos.productos} onAbrir={onAbrir} onEstado={onEstado} />)}
                 </AnimatePresence>
                 {!lista.length && <p className="col-vacia">Suelta un pedido aquí</p>}
               </div>

@@ -4,12 +4,13 @@ import { Icon, Marca, AnimatePresence, motion } from './ui'
 import Login from './Login'
 import Tablero from './Tablero'
 import Entregas from './Entregas'
+import Cola from './Cola'
 import Productos from './Productos'
 import Finanzas from './Finanzas'
 import Ajustes from './Ajustes'
 import { Detalle, Formulario } from './Pedido'
 
-const NAV = [['tablero', 'Tablero'], ['entregas', 'Entregas'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['ajustes', 'Ajustes']]
+const NAV = [['tablero', 'Tablero'], ['cola', 'Cola'], ['entregas', 'Entregas'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['ajustes', 'Ajustes']]
 const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
 
@@ -52,6 +53,12 @@ export default function App() {
     op(() => api.avanceItem(clave, itemId, h))
   }
 
+  const estadoPlaca = async (id, e) => { await op(() => api.estadoPlaca(clave, id, e), e === 'Terminada' ? 'Placa terminada: avance sumado a los pedidos' : null) }
+  const ordenPlacas = ids => {
+    setDatos(d => ({ ...d, placas: d.placas.map(p => (ids.includes(p.id) ? { ...p, orden: ids.indexOf(p.id) + 1 } : p)) }))
+    op(() => api.ordenPlacas(clave, ids))
+  }
+
   if (!clave) return <Login onEntrar={entrar} />
   const ped = datos && detalle ? datos.pedidos.find(p => p.id === detalle) : null
 
@@ -68,6 +75,8 @@ export default function App() {
         {!datos ? <div className="cargando"><span /><span /><span /></div> : (
           <motion.div key={vista} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
             {vista === 'tablero' && <Tablero datos={datos} onAbrir={setDetalle} onEstado={estado} onNuevo={() => setForm({})} />}
+            {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={setDetalle}
+              onGuardar={p => op(() => api.guardarPlaca(clave, p), 'Placa guardada')} onBorrar={id => op(() => api.borrarPlaca(clave, id), 'Placa borrada')} />}
             {vista === 'entregas' && <Entregas datos={datos} onAbrir={setDetalle} />}
             {vista === 'productos' && <Productos datos={datos} onGuardar={p => op(() => api.guardarProducto(clave, p), 'Producto guardado')} onBorrar={id => op(() => api.borrarProducto(clave, id), 'Producto borrado')} />}
             {vista === 'finanzas' && <Finanzas datos={datos} />}

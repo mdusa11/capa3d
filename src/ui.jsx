@@ -7,6 +7,7 @@ const P = {
   entregas: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
   productos: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
   finanzas: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  cola: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5',
   ajustes: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1.5-2-3.4-2.4.8a7 7 0 00-1.8-1L14.4 4h-4l-.4 2.9a7 7 0 00-1.8 1L5.9 7.1l-2 3.4L5.9 12l-.1 1 .1 1-2 1.5 2 3.4 2.4-.8a7 7 0 001.8 1l.4 2.9h4l.4-2.9a7 7 0 001.8-1l2.4.8 2-3.4L19 14',
   mas: 'M12 5v14M5 12h14',
   x: 'M6 6l12 12M18 6L6 18',
@@ -18,11 +19,25 @@ const P = {
   editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   menos: 'M5 12h14',
   tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z',
+  arriba: 'M6 15l6-6 6 6',
+  abajo: 'M6 9l6 6 6-6',
+  play: 'M8 5v14l11-7z',
+  check: 'M5 12l5 5 9-10',
+  camara: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
+  subir: 'M12 16V5M7 10l5-5 5 5M5 19h14',
   salir: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
 }
 export const Icon = ({ n, s = 20 }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]} /></svg>
 )
+
+export function Foto({ src, cls = 'foto' }) {
+  const [mal, setMal] = useState(false)
+  useEffect(() => setMal(false), [src])
+  return src && !mal
+    ? <img className={cls} src={src} alt="" loading="lazy" onError={() => setMal(true)} />
+    : <span className={`${cls} sin`} aria-hidden="true"><Icon n="productos" s={22} /></span>
+}
 
 export const Marca = ({ s = 28 }) => (
   <svg width={s} height={s} viewBox="0 0 40 40" aria-hidden="true">

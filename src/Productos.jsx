@@ -1,15 +1,37 @@
 import { useState } from 'react'
-import { costoProducto, gananciaProducto, margen, mxn, num } from './calc'
-import { Icon, Modal, AnimatePresence, motion, Vacio } from './ui'
+import { costoProducto, gananciaProducto, margen, mxn, num, fotoDe } from './calc'
+import { reducirFoto } from './foto'
+import { Icon, Modal, AnimatePresence, motion, Vacio, Foto } from './ui'
 
-const vacio = { nombre: '', foto: '', precio: '', gramos: '', horas: '', otros: '' }
+const vacio = { nombre: '', foto: '', foto_data: '', precio: '', gramos: '', horas: '', otros: '' }
 const toForm = p => Object.fromEntries(Object.entries({ ...vacio, ...p }).map(([k, v]) => [k, v ?? '']))
 
-function Foto({ p }) {
-  const [mal, setMal] = useState(false)
-  return p.foto && !mal
-    ? <img src={p.foto} alt="" loading="lazy" onError={() => setMal(true)} />
-    : <svg viewBox="0 0 60 40" aria-hidden="true"><rect x="16" y="6" width="28" height="8" rx="4" fill="var(--naranja)" /><rect x="10" y="16" width="40" height="8" rx="4" fill="var(--verde)" /><rect x="4" y="26" width="52" height="8" rx="4" fill="var(--tinta)" /></svg>
+function FotoCampo({ f, setF }) {
+  const [msg, setMsg] = useState('')
+  const [lee, setLee] = useState(false)
+  const src = f.foto_data || f.foto || null
+  const elegir = async e => {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    setLee(true); setMsg('')
+    try { const d = await reducirFoto(file); setF(x => ({ ...x, foto_data: d, foto: '' })) }
+    catch (err) { setMsg(err.message) }
+    setLee(false)
+  }
+  return (
+    <div className="foto-campo">
+      <Foto src={src} cls="foto-prev" />
+      <div className="foto-acc">
+        <span className="foto-t">Foto del producto</span>
+        <div className="foto-bot">
+          <label className="btn"><Icon n="camara" s={18} />Tomar foto<input type="file" accept="image/*" capture="environment" onChange={elegir} hidden /></label>
+          <label className="btn"><Icon n="subir" s={18} />Subir foto<input type="file" accept="image/*" onChange={elegir} hidden /></label>
+          {src && <button type="button" className="btn peligro" onClick={() => setF(x => ({ ...x, foto_data: '', foto: '' }))}><Icon n="basura" s={18} />Quitar</button>}
+        </div>
+        <small>{lee ? 'Reduciendo…' : msg || 'Se guarda reducida (máx. 480 px).'}</small>
+      </div>
+    </div>
+  )
 }
 
 function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
@@ -20,14 +42,14 @@ function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
   const guardar = async e => {
     e.preventDefault(); setBusy(true)
     const n = k => (f[k] === '' ? null : +f[k])
-    await onGuardar({ ...(prod?.id ? { id: prod.id } : {}), nombre: f.nombre.trim(), foto: f.foto.trim() || null, precio: n('precio'), gramos: n('gramos'), horas: n('horas'), otros: n('otros') })
+    await onGuardar({ ...(prod?.id ? { id: prod.id } : {}), nombre: f.nombre.trim(), foto: f.foto.trim() || null, foto_data: f.foto_data || null, precio: n('precio'), gramos: n('gramos'), horas: n('horas'), otros: n('otros') })
     setBusy(false)
   }
   return (
     <Modal titulo={prod?.id ? 'Editar producto' : 'Nuevo producto'} onClose={onCerrar} ancho={520}>
       <form onSubmit={guardar} className="form">
         <label>Nombre<input required maxLength={120} value={f.nombre} onChange={set('nombre')} autoFocus /></label>
-        <label>Foto (URL, opcional)<input type="url" value={f.foto} onChange={set('foto')} placeholder="https://" /></label>
+        <FotoCampo f={f} setF={setF} />
         <div className="dos">
           <label>Precio de venta (MXN)<input type="number" min="0" step="any" inputMode="decimal" value={f.precio} onChange={set('precio')} /></label>
           <label>Otros costos (MXN)<input type="number" min="0" step="any" inputMode="decimal" value={f.otros} onChange={set('otros')} placeholder="Pintura, imanes, empaque" /></label>
@@ -68,7 +90,7 @@ export default function Productos({ datos, onGuardar, onBorrar }) {
             const g = gananciaProducto(p, ajustes), m = margen(p, ajustes)
             return (
               <motion.button layout key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -3 }} className="prod" onClick={() => setEd(p)}>
-                <div className="prod-foto"><Foto p={p} /></div>
+                <div className="prod-foto"><Foto src={fotoDe(p)} cls="prod-img" /></div>
                 <h3>{p.nombre}</h3>
                 <dl>
                   <div><dt>Precio</dt><dd>{p.precio == null ? '—' : mxn(p.precio)}</dd></div>

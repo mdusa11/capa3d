@@ -1,0 +1,231 @@
+import { useEffect, useState } from 'react'
+import { COLOR_PLACA, cadenaCola, fmtDur, fmtHora, indiceItems, fotoDe, num } from './calc'
+import { Icon, Modal, Progreso, Vacio, Foto, motion, AnimatePresence } from './ui'
+
+function Chips({ placa, idx, onAbrirPedido }) {
+  const l = placa.items.map(x => ({ ...x, ...idx.get(x.item_id) })).filter(x => x.pedido)
+  if (!l.length) return <p className="sub p-sin">Sin renglones ligados</p>
+  return (
+    <div className="p-chips">
+      {l.map(x => (
+        <button key={x.item_id} className="chip-ped" onClick={e => { e.stopPropagation(); onAbrirPedido(x.pedido.id) }} title={x.item.producto}>
+          {x.pedido.cliente}<b>{x.cantidad}× {x.item.producto}</b>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Imprimiendo({ p, ahora, idx, onEstado, onEditar, onAbrirPedido }) {
+  const total = p.minutos * 6e4, ini = new Date(p.inicio).getTime(), fin = ini + total
+  const pct = total ? Math.min(100, Math.max(0, ((ahora - ini) / total) * 100)) : 0
+  const resta = (fin - ahora) / 6e4
+  return (
+    <motion.article layout className="placa imp-ahora st-imp" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="p-cab">
+        <div><span className="badge st-imp"><i />Imprimiendo</span><h3>{p.nombre}</h3></div>
+        <button className="icono" onClick={() => onEditar(p)} aria-label="Editar placa"><Icon n="editar" /></button>
+      </div>
+      {p.colores && <p className="p-col">{p.colores}</p>}
+      <Progreso pct={pct} />
+      <div className="p-tiempos">
+        <span><small>Empezó</small><b>{fmtHora(ini)}</b></span>
+        <span><small>Termina</small><b>{fmtHora(fin)}</b></span>
+        <span><small>{resta >= 0 ? 'Faltan' : 'Pasado'}</small><b className={resta < 0 ? 'deb' : ''}>{fmtDur(Math.abs(resta))}</b></span>
+        <span><small>Avance</small><b>{Math.round(pct)}%</b></span>
+      </div>
+      <Chips placa={p} idx={idx} onAbrirPedido={onAbrirPedido} />
+      <div className="p-bot">
+        <button className="btn peligro" onClick={() => onEstado(p.id, 'Falló')}><Icon n="x" s={18} />Falló</button>
+        <button className="btn primario" onClick={() => onEstado(p.id, 'Terminada')}><Icon n="check" s={18} />Terminó</button>
+      </div>
+    </motion.article>
+  )
+}
+
+function Cola({ s, n, total, idx, arrastrando, sobre, setArr, setSobre, onSoltar, onMover, onAhora, onEditar, onAbrirPedido }) {
+  const { p, ini, fin } = s
+  return (
+    <motion.article layout="position" className={`placa en-cola${arrastrando === p.id ? ' arr' : ''}${sobre === p.id && arrastrando !== p.id ? ' sobre' : ''}`}
+      draggable onDragStart={e => { setArr(p.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.id) }}
+      onDragEnd={() => { setArr(null); setSobre(null) }}
+      onDragOver={e => { e.preventDefault(); setSobre(p.id) }} onDrop={e => { e.preventDefault(); onSoltar(p.id) }}
+      onClick={() => onEditar(p)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && onEditar(p)}
+      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }}>
+      <span className="p-n">{n + 1}</span>
+      <div className="p-cuerpo">
+        <div className="p-cab">
+          <h3>{p.nombre}</h3>
+          <div className="p-flechas" onClick={e => e.stopPropagation()}>
+            <button className="icono" disabled={n === 0} onClick={() => onMover(p.id, -1)} aria-label="Subir"><Icon n="arriba" /></button>
+            <button className="icono" disabled={n === total - 1} onClick={() => onMover(p.id, 1)} aria-label="Bajar"><Icon n="abajo" /></button>
+          </div>
+        </div>
+        {p.colores && <p className="p-col">{p.colores}</p>}
+        <div className="p-meta">
+          <span>{fmtDur(p.minutos)}</span><span>{num(p.gramos)} g</span>
+          <span className="p-horas">{fmtHora(ini)} → {fmtHora(fin)}</span>
+        </div>
+        <Chips placa={p} idx={idx} onAbrirPedido={onAbrirPedido} />
+        <div className="p-bot" onClick={e => e.stopPropagation()}>
+          <button className="btn" onClick={() => onAhora(p)}><Icon n="play" s={16} />Imprimir ahora</button>
+        </div>
+      </div>
+    </motion.article>
+  )
+}
+
+function Historial({ lista, onEstado, onEditar }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <section className="panel hist">
+      <button className="hist-cab" onClick={() => setAbierto(a => !a)} aria-expanded={abierto}>
+        <h3>Historial <small>({lista.length})</small></h3><Icon n={abierto ? 'arriba' : 'abajo'} />
+      </button>
+      {abierto && (
+        <ul className="hist-lista">
+          {lista.map(p => (
+            <li key={p.id} className={`st-${COLOR_PLACA[p.estado]}`}>
+              <button className="hist-n" onClick={() => onEditar(p)}>
+                <span className={`badge st-${COLOR_PLACA[p.estado]}`}><i />{p.estado}</span>
+                <b>{p.nombre}</b>
+                <small>{p.fin ? fmtHora(p.fin) : ''} · {fmtDur(p.minutos)} · {num(p.gramos)} g</small>
+              </button>
+              <button className="btn" onClick={() => onEstado(p.id, 'En cola')}>Volver a cola</button>
+              {p.estado === 'Falló' && <small className="hist-nota">{p.notas || ''}</small>}
+            </li>
+          ))}
+          {!lista.length && <li className="sub">Aún no hay placas terminadas.</li>}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
+  const bloqueada = placa?.estado === 'Terminada'
+  const ini = {}
+  placa?.items?.forEach(i => (ini[i.item_id] = String(i.cantidad)))
+  const [f, setF] = useState({
+    nombre: placa?.nombre || '', colores: placa?.colores || '', horas: placa ? Math.floor(placa.minutos / 60) : '', min: placa ? placa.minutos % 60 : '',
+    gramos: placa?.gramos ?? '', notas: placa?.notas || '',
+  })
+  const [sel, setSel] = useState(ini)
+  const [busy, setBusy] = useState(false)
+  const set = k => e => setF({ ...f, [k]: e.target.value })
+  const otras = {}
+  for (const x of datos.placas) if (x.id !== placa?.id && (x.estado === 'En cola' || x.estado === 'Imprimiendo')) x.items.forEach(i => (otras[i.item_id] = (otras[i.item_id] || 0) + i.cantidad))
+  const grupos = datos.pedidos
+    .filter(p => p.estado !== 'Entregado' && p.estado !== 'Cancelado' || p.items.some(i => i.id in sel))
+    .map(p => ({ p, items: p.items.filter(i => i.hechas < i.cantidad || i.id in sel) })).filter(g => g.items.length)
+  const alternar = i => setSel(s => { const n = { ...s }; i.id in n ? delete n[i.id] : (n[i.id] = String(Math.max(1, i.cantidad - i.hechas - (otras[i.id] || 0)))); return n })
+  const guardar = async e => {
+    e.preventDefault(); setBusy(true)
+    await onGuardar({
+      ...(placa?.id ? { id: placa.id } : {}), nombre: f.nombre.trim(), colores: f.colores.trim() || null,
+      minutos: Math.round(num(f.horas) * 60 + num(f.min)), gramos: num(f.gramos), notas: f.notas.trim() || null,
+      items: Object.entries(sel).map(([item_id, c]) => ({ item_id, cantidad: Math.max(1, Math.round(num(c, 1))) })),
+    })
+    setBusy(false)
+  }
+  return (
+    <Modal titulo={placa?.id ? 'Editar placa' : 'Nueva placa'} onClose={onCerrar} ancho={680}>
+      <form onSubmit={guardar} className="form">
+        <label>Nombre / archivo<input required maxLength={120} value={f.nombre} onChange={set('nombre')} autoFocus placeholder="12_P45_rojo_resto" /></label>
+        <label>Colores y slots del AMS<input maxLength={300} value={f.colores} onChange={set('colores')} placeholder="rojo A2 + blanco A3" /></label>
+        <div className="tres">
+          <label>Horas<input type="number" min="0" max="300" inputMode="numeric" value={f.horas} onChange={set('horas')} /></label>
+          <label>Minutos<input type="number" min="0" max="59" inputMode="numeric" value={f.min} onChange={set('min')} /></label>
+          <label>Gramos<input type="number" min="0" step="any" inputMode="decimal" value={f.gramos} onChange={set('gramos')} /></label>
+        </div>
+        <fieldset className="renglones">
+          <legend>Piezas que lleva (pedidos pendientes)</legend>
+          {bloqueada && <p className="aviso">Esta placa ya está terminada: sus piezas ya se sumaron al avance. Regrésala a la cola para cambiarlas.</p>}
+          {grupos.map(({ p, items }) => (
+            <div key={p.id} className="pick-ped">
+              <h4>{p.cliente}</h4>
+              {items.map(i => {
+                const on = i.id in sel, falta = i.cantidad - i.hechas
+                return (
+                  <label key={i.id} className={`pick${on ? ' on' : ''}`}>
+                    <input type="checkbox" checked={on} disabled={bloqueada} onChange={() => alternar(i)} />
+                    <Foto src={fotoDe(datos.productos.find(x => x.id === i.producto_id))} cls="foto mini" />
+                    <span className="pick-t"><b>{i.producto}</b><small>Faltan {falta} de {i.cantidad}{otras[i.id] ? ` · ${otras[i.id]} en otras placas` : ''}{i.personalizacion ? ` · ${i.personalizacion}` : ''}</small></span>
+                    {on && <input className="n" type="number" min="1" max={i.cantidad} inputMode="numeric" value={sel[i.id]} disabled={bloqueada} onClick={e => e.stopPropagation()} onChange={e => setSel(s => ({ ...s, [i.id]: e.target.value }))} aria-label="Cantidad en esta placa" />}
+                  </label>
+                )
+              })}
+            </div>
+          ))}
+          {!grupos.length && <p className="sub">No hay piezas pendientes.</p>}
+        </fieldset>
+        <label>Notas<textarea rows="2" maxLength={2000} value={f.notas} onChange={set('notas')} /></label>
+        <div className="form-pie">
+          {placa?.id && <button type="button" className="btn peligro" onClick={() => onBorrar(placa)}><Icon n="basura" s={18} />Borrar</button>}
+          <span className="esp" />
+          <button type="button" className="btn" onClick={onCerrar}>Cancelar</button>
+          <button className="btn primario" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export default function ColaVista({ datos, onEstado, onGuardar, onBorrar, onOrden, onAbrirPedido }) {
+  const [ahora, setAhora] = useState(Date.now)
+  const [ed, setEd] = useState(null)
+  const [arr, setArr] = useState(null)
+  const [sobre, setSobre] = useState(null)
+  useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 15000); return () => clearInterval(t) }, [])
+  const margen = datos.ajustes.margen_placas ?? 40
+  const idx = indiceItems(datos)
+  const imp = datos.placas.filter(p => p.estado === 'Imprimiendo' && p.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio))
+  const cadena = cadenaCola(datos.placas, ahora, margen)
+  const hist = datos.placas.filter(p => p.estado === 'Terminada' || p.estado === 'Falló').sort((a, b) => (b.fin || '').localeCompare(a.fin || ''))
+  const minTot = cadena.reduce((s, c) => s + c.p.minutos, 0), gTot = cadena.reduce((s, c) => s + num(c.p.gramos), 0)
+  const ids = cadena.map(c => c.p.id)
+
+  const mover = (id, d) => {
+    const i = ids.indexOf(id), j = i + d
+    if (j < 0 || j >= ids.length) return
+    const n = [...ids]; [n[i], n[j]] = [n[j], n[i]]; onOrden(n)
+  }
+  const soltar = hacia => {
+    if (arr && arr !== hacia) { const n = ids.filter(x => x !== arr); n.splice(n.indexOf(hacia) + (ids.indexOf(arr) < ids.indexOf(hacia) ? 1 : 0), 0, arr); onOrden(n) }
+    setArr(null); setSobre(null)
+  }
+  const ahoraYa = p => { if (!imp.length || confirm('Ya hay una placa imprimiendo. ¿Empezar esta también?')) onEstado(p.id, 'Imprimiendo') }
+  const cerrar = () => setEd(null)
+
+  return (
+    <div>
+      <div className="enc">
+        <div><h1>Cola</h1><p className="sub">Placas por imprimir, con horario estimado (margen de {margen} min entre placas)</p></div>
+        <button className="btn primario" onClick={() => setEd({})}><Icon n="mas" s={18} />Nueva placa</button>
+      </div>
+      <div className="kpis cola-kpis">
+        <div className="kpi k-naranja"><small>En cola</small><b>{cadena.length} {cadena.length === 1 ? 'placa' : 'placas'}</b></div>
+        <div className="kpi k-verde"><small>Horas de impresión</small><b>{(minTot / 60).toLocaleString('es-MX', { maximumFractionDigits: 1 })} h</b></div>
+        <div className="kpi k-gris"><small>Filamento</small><b>{Math.round(gTot).toLocaleString('es-MX')} g</b></div>
+        <div className="kpi k-tinta"><small>Todo listo hacia</small><b className="kpi-f">{cadena.length ? fmtHora(cadena[cadena.length - 1].fin) : imp.length ? fmtHora(new Date(imp[0].inicio).getTime() + imp[0].minutos * 6e4) : '—'}</b></div>
+      </div>
+      {imp.length > 0 ? imp.map(p => <Imprimiendo key={p.id} p={p} ahora={ahora} idx={idx} onEstado={onEstado} onEditar={setEd} onAbrirPedido={onAbrirPedido} />)
+        : <p className="aviso">No hay nada imprimiendo. {cadena.length ? 'Pulsa «Imprimir ahora» en la primera placa de la cola.' : ''}</p>}
+      <h2 className="sec">Siguientes</h2>
+      {cadena.length ? (
+        <div className="cola-lista">
+          <AnimatePresence initial={false}>
+            {cadena.map((s, n) => <Cola key={s.p.id} s={s} n={n} total={cadena.length} idx={idx} arrastrando={arr} sobre={sobre} setArr={setArr} setSobre={setSobre}
+              onSoltar={soltar} onMover={mover} onAhora={ahoraYa} onEditar={setEd} onAbrirPedido={onAbrirPedido} />)}
+          </AnimatePresence>
+        </div>
+      ) : <Vacio titulo="Cola vacía" texto="Agrega las placas que vas a laminar y a imprimir, con sus piezas y tiempos." accion={<button className="btn primario" onClick={() => setEd({})}><Icon n="mas" s={18} />Nueva placa</button>} />}
+      {hist.length > 0 && <Historial lista={hist} onEstado={onEstado} onEditar={setEd} />}
+      <AnimatePresence>
+        {ed && <FormPlaca key={ed.id || 'nueva'} placa={ed.id ? ed : null} datos={datos} onCerrar={cerrar}
+          onGuardar={async p => { if (await onGuardar(p)) cerrar() }}
+          onBorrar={async p => { if (confirm(`¿Borrar la placa «${p.nombre}»?${p.estado === 'Terminada' ? ' Se resta lo que sumó a los pedidos.' : ''}`)) { await onBorrar(p.id); cerrar() } }} />}
+      </AnimatePresence>
+    </div>
+  )
+}
