@@ -186,7 +186,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); out
 .kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 700px) { .kpis > :last-child:nth-child(odd) { grid-column: auto; } }
 @media (min-width: 700px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
-@media (min-width: 1000px) { .kpis { grid-template-columns: repeat(5, 1fr); } }
+@media (min-width: 1000px) { .kpis { grid-template-columns: repeat(6, 1fr); } }
 .kpi { background: var(--sup); border-radius: var(--r); padding: 14px 16px; box-shadow: var(--sombra); display: grid; gap: 2px; border: 1px solid var(--borde); border-top: 3px solid var(--k); }
 .kpi b { font-family: 'Space Grotesk', sans-serif; font-size: 1.4rem; }
 .k-naranja { --k: var(--naranja); } .k-gris { --k: var(--gris); } .k-verde { --k: var(--verde); } .k-rojo { --k: var(--rojo); } .k-tinta { --k: var(--texto2); }

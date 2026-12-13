@@ -74,7 +74,7 @@ export function resumen(datos) {
   const listaProds = Object.values(prods).map(r => ({ ...r, ganancia: r.ingresos - r.costos }))
   const claves = Object.keys(meses).sort()
   return {
-    ingresos, costos, ganancia: ingresos - costos, porCobrar, pendientes,
+    ingresos, costos, ganancia: ingresos - costos, cobrado, porCobrar, pendientes,
     meses: claves.map(k => ({ k, label: mesLabel(k), ...meses[k], ganancia: meses[k].ingresos - meses[k].costos })),
     masVendidos: [...listaProds].sort((a, b) => b.unidades - a.unidades).slice(0, 6),
     masRentables: [...listaProds].filter(r => r.ingresos > 0).sort((a, b) => b.ganancia - a.ganancia).slice(0, 6),

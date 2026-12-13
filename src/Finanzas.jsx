@@ -49,7 +49,7 @@ export default function Finanzas({ datos, onNuevo }) {
   const pct = meta ? Math.min((r.gananciaMes / meta) * 100, 100) : 0
   const kpis = [
     ['Ingresos', mxn(r.ingresos), 'naranja'], ['Costos', mxn(r.costos), 'gris'], ['Ganancia', mxn(r.ganancia), 'verde'],
-    ['Por cobrar', mxn(r.porCobrar), r.porCobrar ? 'rojo' : 'verde'], ['Piezas pendientes', r.pendientes, 'tinta'],
+    ['Cobrado', mxn(r.cobrado), 'verde'], ['Por cobrar', mxn(r.porCobrar), r.porCobrar ? 'rojo' : 'verde'], ['Piezas pendientes', r.pendientes, 'tinta'],
   ]
   return (
     <div>
