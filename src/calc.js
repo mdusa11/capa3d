@@ -113,3 +113,8 @@ export function cadenaCola(placas, ahora, margenMin) {
     return { p, ini, fin }
   })
 }
+
+export const conPrecios = d => {
+  const precio = new Map(d.productos.filter(p => p.precio != null).map(p => [p.id, p.precio]))
+  return { ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => (i.precio_unitario == null && precio.has(i.producto_id) ? { ...i, precio_unitario: precio.get(i.producto_id) } : i)) })) }
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, DEMO } from './api'
+import { conPrecios } from './calc'
 import { Icon, Marca, AnimatePresence, motion } from './ui'
 import Login from './Login'
 import Tablero from './Tablero'
@@ -33,7 +34,7 @@ export default function App() {
 
   const salir = useCallback(() => { ss.set(null); setClave(null); setDatos(null) }, [])
   const cargar = useCallback(async c => {
-    try { setDatos(await api.datos(c)); setError('') } catch (e) { e.codigo === 'clave' ? salir() : setError(e.message) }
+    try { setDatos(conPrecios(await api.datos(c))); setError('') } catch (e) { e.codigo === 'clave' ? salir() : setError(e.message) }
   }, [salir])
   useEffect(() => { if (clave) cargar(clave) }, [clave, cargar])
 
