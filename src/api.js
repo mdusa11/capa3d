@@ -1,0 +1,44 @@
+import { createClient } from '@supabase/supabase-js'
+import { SUPABASE_URL, SUPABASE_KEY } from './config'
+import { crearDemo } from './demo'
+
+export const DEMO = new URLSearchParams(location.search).has('demo')
+const sb = DEMO ? null : createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } })
+
+const MSG = {
+  clave: 'Clave incorrecta',
+  bloqueado: 'Demasiados intentos. Espera 15 minutos.',
+  nombre: 'Falta el nombre',
+  cliente: 'Falta el cliente',
+}
+
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, args)
+  if (error) throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.')
+  if (data?.error) {
+    const e = new Error(MSG[data.error] || 'Error al guardar')
+    e.codigo = data.error
+    throw e
+  }
+  return data
+}
+
+const demo = DEMO ? crearDemo() : null
+
+export const api = DEMO
+  ? demo
+  : {
+      login: async clave => {
+        const { data, error } = await sb.rpc('capa3d_login', { p_clave: clave })
+        if (error) throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.')
+        return data === true
+      },
+      datos: c => rpc('capa3d_datos', { p_clave: c }),
+      guardarProducto: (c, p) => rpc('capa3d_guardar_producto', { p_clave: c, p_producto: p }),
+      borrarProducto: (c, id) => rpc('capa3d_borrar_producto', { p_clave: c, p_id: id }),
+      guardarPedido: (c, p) => rpc('capa3d_guardar_pedido', { p_clave: c, p_pedido: p }),
+      borrarPedido: (c, id) => rpc('capa3d_borrar_pedido', { p_clave: c, p_id: id }),
+      estadoPedido: (c, id, e) => rpc('capa3d_estado_pedido', { p_clave: c, p_id: id, p_estado: e }),
+      avanceItem: (c, id, h) => rpc('capa3d_avance_item', { p_clave: c, p_item_id: id, p_hechas: h }),
+      guardarAjustes: (c, a) => rpc('capa3d_guardar_ajustes', { p_clave: c, p_ajustes: a }),
+    }

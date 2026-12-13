@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { COLOR, alerta } from './calc'
+
+const P = {
+  tablero: 'M4 4h5v16H4zM10 4h4v10h-4zM15 4h5v13h-5z',
+  entregas: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
+  productos: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
+  finanzas: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  ajustes: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1.5-2-3.4-2.4.8a7 7 0 00-1.8-1L14.4 4h-4l-.4 2.9a7 7 0 00-1.8 1L5.9 7.1l-2 3.4L5.9 12l-.1 1 .1 1-2 1.5 2 3.4 2.4-.8a7 7 0 001.8 1l.4 2.9h4l.4-2.9a7 7 0 001.8-1l2.4.8 2-3.4L19 14',
+  mas: 'M12 5v14M5 12h14',
+  x: 'M6 6l12 12M18 6L6 18',
+  izq: 'M15 5l-7 7 7 7',
+  der: 'M9 5l7 7-7 7',
+  sol: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
+  luna: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z',
+  basura: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  menos: 'M5 12h14',
+  tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z',
+  salir: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+}
+export const Icon = ({ n, s = 20 }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]} /></svg>
+)
+
+export const Marca = ({ s = 28 }) => (
+  <svg width={s} height={s} viewBox="0 0 40 40" aria-hidden="true">
+    <rect x="9" y="6" width="22" height="9" rx="4.5" fill="var(--naranja)" />
+    <rect x="6" y="16.5" width="28" height="9" rx="4.5" fill="var(--verde)" />
+    <rect x="3" y="27" width="34" height="9" rx="4.5" fill="var(--tinta)" />
+  </svg>
+)
+
+export const Estado = ({ e }) => <span className={`badge st-${COLOR[e]}`}><i />{e}</span>
+
+export const Alerta = ({ ped }) => {
+  const a = alerta(ped)
+  return a ? <span className={`alerta al-${a.tipo}`}>{a.texto}</span> : null
+}
+
+export const Progreso = ({ pct, color }) => (
+  <div className="prog" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+    <motion.div className="prog-r" style={color ? { background: color } : null} initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
+  </div>
+)
+
+export function Modal({ onClose, titulo, children, ancho }) {
+  useEffect(() => {
+    const f = e => e.key === 'Escape' && onClose()
+    addEventListener('keydown', f)
+    document.body.style.overflow = 'hidden'
+    return () => { removeEventListener('keydown', f); document.body.style.overflow = '' }
+  }, [onClose])
+  return (
+    <motion.div className="velo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <motion.div className="hoja" style={ancho ? { maxWidth: ancho } : null} role="dialog" aria-modal="true" aria-label={titulo}
+        initial={{ y: 40, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }}>
+        <header className="hoja-cab">
+          <h2>{titulo}</h2>
+          <button className="icono" onClick={onClose} aria-label="Cerrar"><Icon n="x" /></button>
+        </header>
+        <div className="hoja-cuerpo">{children}</div>
+      </motion.div>
+    </motion.div>
+  )
+}
+export { AnimatePresence, motion }
+
+export const Vacio = ({ titulo, texto, accion }) => (
+  <div className="vacio">
+    <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+      <rect x="22" y="14" width="52" height="18" rx="9" fill="var(--naranja)" />
+      <rect x="14" y="39" width="68" height="18" rx="9" fill="var(--verde)" />
+      <rect x="6" y="64" width="84" height="18" rx="9" fill="var(--tinta)" />
+    </svg>
+    <h3>{titulo}</h3>
+    <p>{texto}</p>
+    {accion}
+  </div>
+)
+
+export function useAncho(px) {
+  const q = `(max-width: ${px}px)`
+  const [m, setM] = useState(() => matchMedia(q).matches)
+  useEffect(() => {
+    const mm = matchMedia(q), f = () => setM(mm.matches)
+    mm.addEventListener('change', f)
+    return () => mm.removeEventListener('change', f)
+  }, [q])
+  return m
+}

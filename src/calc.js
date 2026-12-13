@@ -1,0 +1,77 @@
+export const ESTADOS = ['Pendiente', 'Imprimiendo', 'Listo', 'Entregado', 'Cancelado']
+export const FLUJO = ESTADOS.slice(0, 4)
+export const COLOR = { Pendiente: 'pend', Imprimiendo: 'imp', Listo: 'listo', Entregado: 'ent', Cancelado: 'canc' }
+
+const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
+export const mxn = n => fmt.format(n || 0)
+export const num = (v, d = 0) => (v === '' || v == null || isNaN(+v) ? d : +v)
+
+export const costoProducto = (p, aj) =>
+  num(p.gramos) * num(aj.costo_kg) / 1000 + num(p.horas) * num(aj.costo_hora) + num(p.otros)
+
+export const gananciaProducto = (p, aj) => (p.precio == null ? null : num(p.precio) - costoProducto(p, aj))
+export const margen = (p, aj) => (p.precio ? (gananciaProducto(p, aj) / p.precio) * 100 : null)
+
+export const totalPedido = ped => ped.items.reduce((s, i) => s + i.cantidad * num(i.precio_unitario), 0)
+export const costoPedido = (ped, prods, aj) =>
+  ped.items.reduce((s, i) => {
+    const p = prods.find(x => x.id === i.producto_id)
+    return s + (p ? i.cantidad * costoProducto(p, aj) : 0)
+  }, 0)
+export const avance = ped => {
+  const total = ped.items.reduce((s, i) => s + i.cantidad, 0)
+  const hechas = ped.items.reduce((s, i) => s + i.hechas, 0)
+  return { total, hechas, pct: total ? (hechas / total) * 100 : 0 }
+}
+
+export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const hoyISO = () => iso(new Date())
+const aFecha = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))
+export const diasPara = s => (s ? Math.round((aFecha(s) - aFecha(hoyISO())) / 864e5) : null)
+export const fechaLarga = s => (s ? aFecha(s).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Sin fecha')
+
+export const alerta = ped => {
+  if (!ped.entrega || ped.estado === 'Entregado' || ped.estado === 'Cancelado') return null
+  const d = diasPara(ped.entrega)
+  if (d < 0) return { tipo: 'atrasado', texto: d === -1 ? 'Atrasado 1 día' : `Atrasado ${-d} días` }
+  if (d === 0) return { tipo: 'hoy', texto: 'Entrega hoy' }
+  if (d === 1) return { tipo: 'manana', texto: 'Entrega mañana' }
+  return null
+}
+
+export const porEntrega = (a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999') || (a.creado || '').localeCompare(b.creado || '')
+
+export const mesDe = ped => (ped.entrega || ped.creado || hoyISO()).slice(0, 7)
+export const mesLabel = k => new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 1).toLocaleDateString('es-MX', { month: 'short', year: '2-digit' }).replace('.', '')
+
+export function resumen(datos) {
+  const { pedidos, productos, ajustes } = datos
+  const act = pedidos.filter(p => p.estado !== 'Cancelado')
+  let ingresos = 0, costos = 0, cobrado = 0, pendientes = 0
+  const meses = {}, prods = {}
+  for (const p of act) {
+    const t = totalPedido(p), c = costoPedido(p, productos, ajustes)
+    ingresos += t; costos += c; cobrado += Math.min(num(p.pagado), t || num(p.pagado))
+    if (p.estado !== 'Entregado') pendientes += p.items.reduce((s, i) => s + i.cantidad - i.hechas, 0)
+    const m = (meses[mesDe(p)] ||= { ingresos: 0, costos: 0 })
+    m.ingresos += t; m.costos += c
+    for (const i of p.items) {
+      const k = i.producto_id || i.producto
+      const pr = productos.find(x => x.id === i.producto_id)
+      const r = (prods[k] ||= { nombre: pr?.nombre || i.producto, unidades: 0, ingresos: 0, costos: 0 })
+      r.unidades += i.cantidad
+      r.ingresos += i.cantidad * num(i.precio_unitario)
+      r.costos += pr ? i.cantidad * costoProducto(pr, ajustes) : 0
+    }
+  }
+  const porCobrar = act.reduce((s, p) => s + Math.max(totalPedido(p) - num(p.pagado), 0), 0)
+  const listaProds = Object.values(prods).map(r => ({ ...r, ganancia: r.ingresos - r.costos }))
+  const claves = Object.keys(meses).sort()
+  return {
+    ingresos, costos, ganancia: ingresos - costos, porCobrar, pendientes,
+    meses: claves.map(k => ({ k, label: mesLabel(k), ...meses[k], ganancia: meses[k].ingresos - meses[k].costos })),
+    masVendidos: [...listaProds].sort((a, b) => b.unidades - a.unidades).slice(0, 6),
+    masRentables: [...listaProds].filter(r => r.ingresos > 0).sort((a, b) => b.ganancia - a.ganancia).slice(0, 6),
+    gananciaMes: (meses[hoyISO().slice(0, 7)]?.ingresos || 0) - (meses[hoyISO().slice(0, 7)]?.costos || 0),
+  }
+}

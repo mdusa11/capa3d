@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, DEMO } from './api'
+import { Icon, Marca, AnimatePresence, motion } from './ui'
+import Login from './Login'
+import Tablero from './Tablero'
+import Entregas from './Entregas'
+import Productos from './Productos'
+import Finanzas from './Finanzas'
+import Ajustes from './Ajustes'
+import { Detalle, Formulario } from './Pedido'
+
+const NAV = [['tablero', 'Tablero'], ['entregas', 'Entregas'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['ajustes', 'Ajustes']]
+const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
+const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
+
+export default function App() {
+  const [clave, setClave] = useState(() => (DEMO ? 'demo' : ss.get()))
+  const [datos, setDatos] = useState(null)
+  const [error, setError] = useState('')
+  const [vista, setVista] = useState(() => (DEMO && location.hash.slice(1)) || 'tablero')
+  const [detalle, setDetalle] = useState(null)
+  const [form, setForm] = useState(null)
+  const [aviso, setAviso] = useState('')
+  const [tema, setTema] = useState(ls.get)
+
+  useEffect(() => {
+    const r = document.documentElement
+    tema === 'auto' ? delete r.dataset.tema : (r.dataset.tema = tema)
+    ls.set(tema)
+  }, [tema])
+  useEffect(() => { if (aviso) { const t = setTimeout(() => setAviso(''), 3200); return () => clearTimeout(t) } }, [aviso])
+
+  const salir = useCallback(() => { ss.set(null); setClave(null); setDatos(null) }, [])
+  const cargar = useCallback(async c => {
+    try { setDatos(await api.datos(c)); setError('') } catch (e) { e.codigo === 'clave' ? salir() : setError(e.message) }
+  }, [salir])
+  useEffect(() => { if (clave) cargar(clave) }, [clave, cargar])
+
+  const entrar = async c => {
+    if (!(await api.login(c))) return false
+    ss.set(c); setClave(c); return true
+  }
+  const op = async (fn, ok) => {
+    try { await fn(); await cargar(clave); ok && setAviso(ok); return true } catch (e) { e.codigo === 'clave' ? salir() : setAviso(e.message); return false }
+  }
+  const estado = (id, e) => {
+    setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => (p.id === id ? { ...p, estado: e } : p)) }))
+    op(() => api.estadoPedido(clave, id, e))
+  }
+  const avance = (itemId, h) => {
+    setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => (i.id === itemId ? { ...i, hechas: Math.max(0, Math.min(h, i.cantidad)) } : i)) })) }))
+    op(() => api.avanceItem(clave, itemId, h))
+  }
+
+  if (!clave) return <Login onEntrar={entrar} />
+  const ped = datos && detalle ? datos.pedidos.find(p => p.id === detalle) : null
+
+  return (
+    <div className="app">
+      <aside className="lateral">
+        <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
+        <nav>{NAV.map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
+        <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
+      </aside>
+      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div>{DEMO && <span className="demo">Demo</span>}</header>
+      <main className="contenido">
+        {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
+        {!datos ? <div className="cargando"><span /><span /><span /></div> : (
+          <motion.div key={vista} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+            {vista === 'tablero' && <Tablero datos={datos} onAbrir={setDetalle} onEstado={estado} onNuevo={() => setForm({})} />}
+            {vista === 'entregas' && <Entregas datos={datos} onAbrir={setDetalle} />}
+            {vista === 'productos' && <Productos datos={datos} onGuardar={p => op(() => api.guardarProducto(clave, p), 'Producto guardado')} onBorrar={id => op(() => api.borrarProducto(clave, id), 'Producto borrado')} />}
+            {vista === 'finanzas' && <Finanzas datos={datos} />}
+            {vista === 'ajustes' && <Ajustes datos={datos} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')} />}
+          </motion.div>
+        )}
+      </main>
+      <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
+      <AnimatePresence>
+        {ped && !form && <Detalle key="det" ped={ped} datos={datos} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onEditar={p => setForm(p)}
+          onBorrar={async p => { if (confirm(`¿Borrar el pedido de «${p.cliente}»? No se puede deshacer.`)) { setDetalle(null); await op(() => api.borrarPedido(clave, p.id), 'Pedido borrado') } }} />}
+        {form && <Formulario key="form" ped={form.id ? form : null} datos={datos} onCerrar={() => setForm(null)}
+          onGuardar={async p => { if (await op(() => api.guardarPedido(clave, p), 'Pedido guardado')) setForm(null) }} />}
+      </AnimatePresence>
+      <AnimatePresence>{aviso && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status">{aviso}</motion.div>}</AnimatePresence>
+    </div>
+  )
+}
