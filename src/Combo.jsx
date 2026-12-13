@@ -103,7 +103,7 @@ export default function Combo({ modo = 'texto', etiqueta, valor, onTexto, opcion
     <div className="combo-campo" ref={raiz}>
       {etiqueta && <label htmlFor={idInput}>{etiqueta}</label>}
       {modo === 'texto'
-        ? <input id={idInput} ref={inp} role="combobox" aria-autocomplete="list" aria-expanded={abierto} aria-controls={idLista} aria-activedescendant={abierto && items[activo] ? `${uid}-o${activo}` : undefined} required={requerido} autoFocus={autoFocus} maxLength={120} autoComplete="off" placeholder={placeholder} value={valor} onFocus={abrir} onClick={abrir} onChange={e => { onTexto(e.target.value); abrir() }} onKeyDown={tecla} />
+        ? <input id={idInput} ref={inp} role="combobox" aria-autocomplete="list" aria-expanded={abierto} aria-controls={idLista} aria-activedescendant={abierto && items[activo] ? `${uid}-o${activo}` : undefined} required={requerido} autoFocus={autoFocus} maxLength={120} autoComplete="off" placeholder={placeholder} value={valor} onClick={abrir} onChange={e => { onTexto(e.target.value); abrir() }} onKeyDown={tecla} />
         : <button id={idInput} type="button" className="combo-btn" aria-haspopup="listbox" aria-expanded={abierto} aria-label={ariaLabel || etiqueta} onClick={() => (abierto ? cerrar() : abrir())} onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); abrir() } }}>
             {sel?.foto !== undefined && <span className="combo-foto">{sel.foto ? <img src={sel.foto} alt="" /> : <Icon n="productos" s={18} />}</span>}
             <span className="combo-sel">{sel?.label || placeholder}</span><Icon n="abajo" s={18} />
