@@ -51,17 +51,29 @@ export const porEntrega = (a, b) => (a.entrega || '9999').localeCompare(b.entreg
 export const mesDe = ped => (ped.entrega || ped.creado || hoyISO()).slice(0, 7)
 export const mesLabel = k => new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 1).toLocaleDateString('es-MX', { month: 'short', year: '2-digit' }).replace('.', '')
 
+export const lunesDe = s => { const d = aFecha(s), w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return iso(d) }
+function semanasRecientes(m, n) {
+  const out = [], d = aFecha(lunesDe(hoyISO()))
+  for (let i = n - 1; i >= 0; i--) { const x = new Date(d); x.setDate(x.getDate() - i * 7); const k = iso(x); out.push({ k, valor: m[k] || 0, label: x.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '') }) }
+  return out
+}
+
 export function resumen(datos) {
   const { pedidos, productos, ajustes } = datos
   const act = pedidos.filter(p => p.estado !== 'Cancelado')
   let ingresos = 0, costos = 0, cobrado = 0, pendientes = 0
-  const meses = {}, prods = {}
+  const meses = {}, prods = {}, cats = {}, dias = {}, sem = {}, mesAct = hoyISO().slice(0, 7)
+  let cobradoMes = 0
   for (const p of act) {
     const tb = totalPedido(p), t = netoPedido(p), f = tb ? t / tb : 1, c = costoPedido(p, productos, ajustes)
     ingresos += t; costos += c; cobrado += Math.min(num(p.pagado), t || num(p.pagado))
     if (p.estado !== 'Entregado') pendientes += p.items.reduce((s, i) => s + i.cantidad - i.hechas, 0)
     const m = (meses[mesDe(p)] ||= { ingresos: 0, costos: 0 })
     m.ingresos += t; m.costos += c
+    if (mesDe(p) === mesAct) cobradoMes += Math.min(num(p.pagado), t || num(p.pagado))
+    const fd = (p.entrega || p.creado || hoyISO()).slice(0, 10), sk = lunesDe(fd)
+    sem[sk] = (sem[sk] || 0) + t
+    if (p.entrega) { const d = (dias[p.entrega] ||= { ingresos: 0, n: 0 }); d.ingresos += t; d.n += 1 }
     for (const i of p.items) {
       const k = i.producto_id || i.producto
       const pr = productos.find(x => x.id === i.producto_id)
@@ -69,6 +81,8 @@ export function resumen(datos) {
       r.unidades += i.cantidad
       r.ingresos += i.cantidad * num(i.precio_unitario) * f
       r.costos += pr ? i.cantidad * costoProducto(pr, ajustes) : 0
+      const ck = pr?.categoria || 'Sin categoría'
+      cats[ck] = (cats[ck] || 0) + i.cantidad * num(i.precio_unitario) * f
     }
   }
   const porCobrar = act.reduce((s, p) => s + Math.max(netoPedido(p) - num(p.pagado), 0), 0)
@@ -79,6 +93,11 @@ export function resumen(datos) {
     meses: claves.map(k => ({ k, label: mesLabel(k), ...meses[k], ganancia: meses[k].ingresos - meses[k].costos })),
     masVendidos: [...listaProds].sort((a, b) => b.unidades - a.unidades).slice(0, 6),
     masRentables: [...listaProds].filter(r => r.ingresos > 0).sort((a, b) => b.ganancia - a.ganancia).slice(0, 6),
+    cobradoMes,
+    semanas: semanasRecientes(sem, 12),
+    porProducto: [...listaProds].filter(r => r.ingresos > 0).sort((a, b) => b.ingresos - a.ingresos).map(r => ({ nombre: r.nombre, valor: r.ingresos })),
+    porCategoria: Object.entries(cats).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([nombre, valor]) => ({ nombre, valor })),
+    porDia: dias,
     gananciaMes: (meses[hoyISO().slice(0, 7)]?.ingresos || 0) - (meses[hoyISO().slice(0, 7)]?.costos || 0),
   }
 }
@@ -232,3 +251,19 @@ export const textoWhatsApp = ({ cliente, renglones, c, entrega, horas }) => {
   return l.join('\n')
 }
 export const telWhatsApp = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 ? `52${d}` : d }
+
+// Hoy y tablero
+export const principalDe = (ped, productos) => {
+  const l = ped.items.map(i => ({ i, p: productos.find(x => x.id === i.producto_id), v: i.cantidad * num(i.precio_unitario) })).sort((a, b) => b.v - a.v || b.i.cantidad - a.i.cantidad)
+  const con = l.find(x => fotoDe(x.p)) || l[0]
+  return con ? { item: con.i, producto: con.p, foto: fotoDe(con.p), extra: l.length - 1 } : null
+}
+export const pctPlaca = (p, ahora = Date.now()) => {
+  const total = num(p.minutos) * 6e4, ini = p.inicio ? new Date(p.inicio).getTime() : ahora
+  return total ? Math.min(100, Math.max(0, ((ahora - ini) / total) * 100)) : 0
+}
+// Color del filamento de la placa: el rollo con más gramos asignados.
+export const colorPlaca = (p, rollos) => {
+  const f = [...(p.filamentos || [])].sort((a, b) => num(b.gramos) - num(a.gramos))[0]
+  return (f && (rollos || []).find(r => r.id === f.rollo_id)?.hex) || null
+}

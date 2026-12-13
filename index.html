@@ -3,7 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F5F2EA">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B0B0D" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Capa 3D">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Capa 3D · Pedidos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='9' y='7' width='20' height='8' rx='4' fill='%23DC5620'/%3E%3Crect x='6' y='17' width='28' height='8' rx='4' fill='%231F6B5B'/%3E%3Crect x='3' y='27' width='34' height='8' rx='4' fill='%2317181B'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +19,8 @@
   <script>try{var t=localStorage.getItem('capa3d_tema');if(t)document.documentElement.dataset.tema=t}catch(e){}</script>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><div class="splash" aria-label="Cargando"><svg width="72" height="72" viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="6" width="22" height="9" rx="4.5" fill="#DC5620"/><rect x="6" y="16.5" width="28" height="9" rx="4.5" fill="#1F6B5B"/><rect x="3" y="27" width="34" height="9" rx="4.5" fill="#17181B"/></svg><b>capa <em>3D</em></b></div></div>
+  <style>body{margin:0;background:#fff}@media(prefers-color-scheme:dark){body{background:#0B0B0D}.splash b{color:#F3F3F5}.splash svg rect:nth-child(3){fill:#F3F3F5}}.splash{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;font-family:'Space Grotesk',system-ui,sans-serif}.splash b{font-size:1.4rem}.splash em{font-style:normal;color:#1F6B5B}.splash svg rect{transform-box:fill-box;transform-origin:center;animation:cae .7s cubic-bezier(.2,.8,.2,1) both}.splash svg rect:nth-child(2){animation-delay:.12s}.splash svg rect:nth-child(3){animation-delay:.24s}@keyframes cae{from{transform:translateY(-14px) scaleX(.6);opacity:0}}@media(prefers-reduced-motion:reduce){.splash svg rect{animation:none}}</style>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

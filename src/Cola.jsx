@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { COLOR_PLACA, avisosFilamento, tienePiezas, cadenaCola, fmtDur, fmtG, fmtHora, indiceItems, fotoDe, nombreRollo, num, pesado } from './calc'
+import { COLOR_PLACA, colorPlaca, avisosFilamento, tienePiezas, cadenaCola, fmtDur, fmtG, fmtHora, indiceItems, fotoDe, nombreRollo, num, pesado } from './calc'
 import { Icon, Modal, Progreso, Vacio, Foto, motion, AnimatePresence } from './ui'
+import Impresora from './Impresora'
 
 function Chips({ placa, idx, onAbrirPedido }) {
   const l = placa.items.map(x => ({ ...x, ...idx.get(x.item_id) })).filter(x => x.pedido)
@@ -41,12 +42,17 @@ function Imprimiendo({ p, ahora, idx, rollos, avisos, onEstado, onEditar, onAbri
         <button className="icono" onClick={() => onEditar(p)} aria-label="Editar placa"><Icon n="editar" /></button>
       </div>
       {p.colores && <p className="p-col">{p.colores}</p>}
-      <Progreso pct={pct} />
-      <div className="p-tiempos">
-        <span><small>Empezó</small><b>{fmtHora(ini)}</b></span>
-        <span><small>Termina</small><b>{fmtHora(fin)}</b></span>
-        <span><small>{resta >= 0 ? 'Faltan' : 'Pasado'}</small><b className={resta < 0 ? 'deb' : ''}>{fmtDur(Math.abs(resta))}</b></span>
-        <span><small>Avance</small><b>{Math.round(pct)}%</b></span>
+      <div className="imp-fila">
+        <Impresora pct={pct} color={colorPlaca(p, [...rollos.values()]) || '#DC5620'} activa ancho={220} />
+        <div className="imp-info">
+          <div className="imp-pct"><b>{Math.round(pct)}</b><small>% de avance</small></div>
+          <Progreso pct={pct} color={colorPlaca(p, [...rollos.values()]) || undefined} />
+          <div className="p-tiempos">
+            <span><small>Empezó</small><b>{fmtHora(ini)}</b></span>
+            <span><small>Termina</small><b>{fmtHora(fin)}</b></span>
+            <span><small>{resta >= 0 ? 'Faltan' : 'Pasado'}</small><b className={resta < 0 ? 'deb' : ''}>{fmtDur(Math.abs(resta))}</b></span>
+          </div>
+        </div>
       </div>
       <Chips placa={p} idx={idx} onAbrirPedido={onAbrirPedido} />
       <Filamentos placa={p} rollos={rollos} avisos={avisos} />

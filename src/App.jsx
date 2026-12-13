@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, DEMO } from './api'
-import { conPrecios, estadoPago, hechasDePiezas, mxn } from './calc'
-import { Icon, Marca, Modal, AnimatePresence, motion } from './ui'
+import { conPrecios, estadoPago, hechasDePiezas, mxn, netoPedido } from './calc'
+import { Icon, Marca, Modal, AnimatePresence, motion, MotionConfig } from './ui'
+import { confeti, vibrar, Esqueleto } from './fx'
+import Hoy from './Hoy'
 import Login from './Login'
 import Tablero from './Tablero'
 import Entregas from './Entregas'
@@ -13,7 +15,8 @@ import Cotizador from './Cotizador'
 import Ajustes from './Ajustes'
 import { Detalle, Formulario } from './Pedido'
 
-const NAV = [['tablero', 'Tablero'], ['cola', 'Cola'], ['entregas', 'Entregas'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
+const NAV = [['hoy', 'Hoy'], ['tablero', 'Tablero'], ['cola', 'Cola'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
+const ENT = ['entregas', 'Entregas']
 const AJ = ['ajustes', 'Ajustes']
 const COT = ['cotizar', 'Cotizar']
 const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
@@ -23,7 +26,7 @@ export default function App() {
   const [clave, setClave] = useState(() => (DEMO ? 'demo' : ss.get()))
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
-  const [vista, setVista] = useState(() => (DEMO && location.hash.slice(1)) || 'tablero')
+  const [vista, setVista] = useState(() => (DEMO && location.hash.slice(1)) || 'hoy')
   const [detalle, setDetalle] = useState(null)
   const [foco, setFoco] = useState(null)
   const [pregunta, setPregunta] = useState(null)
@@ -39,8 +42,15 @@ export default function App() {
   useEffect(() => { if (aviso) { const t = setTimeout(() => setAviso(''), 3200); return () => clearTimeout(t) } }, [aviso])
 
   const salir = useCallback(() => { ss.set(null); setClave(null); setDatos(null) }, [])
+  const completos = useRef(null)
   const cargar = useCallback(async c => {
-    try { setDatos(conPrecios(await api.datos(c))); setError('') } catch (e) { e.codigo === 'clave' ? salir() : setError(e.message) }
+    try {
+      const d = conPrecios(await api.datos(c))
+      const hoy = new Set(d.pedidos.flatMap(p => p.items).filter(i => i.piezas?.length && i.hechas >= i.cantidad).map(i => i.id))
+      if (completos.current && [...hoy].some(id => !completos.current.has(id))) confeti()
+      completos.current = hoy
+      setDatos(d); setError('')
+    } catch (e) { e.codigo === 'clave' ? salir() : setError(e.message) }
   }, [salir])
   useEffect(() => { if (clave) cargar(clave) }, [clave, cargar])
 
@@ -52,6 +62,7 @@ export default function App() {
     try { await fn(); await cargar(clave); ok && setAviso(ok); return true } catch (e) { e.codigo === 'clave' ? salir() : setAviso(e.message); return false }
   }
   const mover = (id, e) => {
+    if (e === 'Listo' || e === 'Entregado') confeti()
     setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => (p.id === id ? { ...p, estado: e } : p)) }))
     op(() => api.estadoPedido(clave, id, e))
   }
@@ -62,18 +73,24 @@ export default function App() {
   }
   const responder = async pago => {
     const q = pregunta; setPregunta(null)
-    if (pago) await op(() => api.pago(clave, q.id, q.neto ?? q.tot), 'Marcado como pagado')
+    if (pago) { const ok = await op(() => api.pago(clave, q.id, q.neto ?? q.tot), 'Marcado como pagado'); ok && confeti() }
     mover(q.id, 'Entregado')
   }
-  const pagar = (id, monto) => op(() => api.pago(clave, id, monto), 'Pago registrado')
+  const pagar = async (id, monto) => {
+    const p = datos.pedidos.find(x => x.id === id), antes = p ? netoPedido(p) - Number(p.pagado || 0) : 0
+    const ok = await op(() => api.pago(clave, id, monto), 'Pago registrado')
+    if (ok && p && antes > 0 && monto >= netoPedido(p)) confeti()
+  }
   const condonar = (id, m) => op(() => api.condonar(clave, id, m), m ? 'Deuda condonada' : 'Condonación quitada')
   const abrir = (id, f = null) => { setFoco(f); setDetalle(id) }
   const avance = (itemId, h) => {
+    vibrar()
     setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => (i.id === itemId ? { ...i, hechas: Math.max(0, Math.min(h, i.cantidad)) } : i)) })) }))
     op(() => api.avanceItem(clave, itemId, h))
   }
 
   const avancePieza = (id, h) => {
+    vibrar()
     setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => {
       if (!i.piezas?.some(z => z.id === id)) return i
       const n = { ...i, piezas: i.piezas.map(z => (z.id === id ? { ...z, hechas: Math.max(0, Math.min(h, z.cantidad)) } : z)) }
@@ -105,17 +122,19 @@ export default function App() {
   const ped = datos && detalle ? datos.pedidos.find(p => p.id === detalle) : null
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="app">
       <aside className="lateral">
         <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
-        <nav>{[NAV[0], COT, ...NAV.slice(1), AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
+        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3), AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
         <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
       </aside>
       <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} /></button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
       <main className="contenido">
         {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
-        {!datos ? <div className="cargando"><span /><span /><span /></div> : (
+        {!datos ? <Esqueleto /> : (
           <motion.div key={vista} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+            {vista === 'hoy' && <Hoy datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} onCotizar={() => setVista('cotizar')} onVista={setVista} onAjustes={() => setVista('ajustes')} />}
             {vista === 'tablero' && <Tablero datos={datos} onCotizar={() => setVista('cotizar')} onAbrir={abrir} onEstado={estado} onNuevo={() => setForm({})} />}
             {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={abrir}
               onGuardar={p => op(() => api.guardarPlaca(clave, p), 'Placa guardada')} onBorrar={id => op(() => api.borrarPlaca(clave, id), 'Placa borrada')} />}
@@ -130,7 +149,7 @@ export default function App() {
           </motion.div>
         )}
       </main>
-      <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
+      <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k || (k === 'hoy' && vista === 'entregas') ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
       <AnimatePresence>
         {ped && !form && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCondonar={condonar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)}
           onBorrar={async p => { if (confirm(`¿Borrar el pedido de «${p.cliente}»? No se puede deshacer.`)) { setDetalle(null); await op(() => api.borrarPedido(clave, p.id), 'Pedido borrado') } }} />}
@@ -151,5 +170,6 @@ export default function App() {
       </AnimatePresence>
       <AnimatePresence>{aviso && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status">{aviso}</motion.div>}</AnimatePresence>
     </div>
+    </MotionConfig>
   )
 }

@@ -72,7 +72,7 @@ function Calendario({ pedidos, onAbrir }) {
   )
 }
 
-export default function Entregas({ datos, onAbrir, onNuevo }) {
+export default function Entregas({ datos, onAbrir, onNuevo, sinTitulo }) {
   const [modo, setModo] = useState('lista')
   const [todos, setTodos] = useState(false)
   const base = datos.pedidos.filter(p => p.estado !== 'Cancelado')
@@ -80,7 +80,7 @@ export default function Entregas({ datos, onAbrir, onNuevo }) {
   return (
     <div>
       <div className="enc">
-        <div><h1>Entregas</h1><p className="sub">Por fecha de entrega</p></div>
+        {sinTitulo ? <span /> : <div><h1>Entregas</h1><p className="sub">Por fecha de entrega</p></div>}
         <div className="enc-acc">
           {modo === 'lista' && <label className="chk"><input type="checkbox" checked={todos} onChange={e => setTodos(e.target.checked)} />Incluir entregados</label>}
           <div className="seg" role="tablist">

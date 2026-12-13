@@ -54,10 +54,11 @@ export function crearDemo() {
   ]
   d.rollos = rollos
   const ahora = Date.now(), H = 36e5
+  const pctDemo = new URLSearchParams(location.search).has('pct') ? +new URLSearchParams(location.search).get('pct') : null // ?demo&pct=NN fija el avance de la placa en curso
   const PL = (nombre, colores, minutos, gramos, estado, orden, items, inicio = null, fin = null, notas = null, fil = []) =>
     ({ id: uid(), filamentos: fil.map(([r, g]) => ({ rollo_id: rollos[r].id, gramos: g, aplicado: ['Terminada'].includes(estado) ? g : 0 })), nombre, colores, minutos, gramos, estado, orden, inicio: inicio && new Date(inicio).toISOString(), fin: fin && new Date(fin).toISOString(), notas, creado: new Date().toISOString(), items: items.map(([item_id, cantidad, pieza_id = null]) => ({ item_id, pieza_id, cantidad, aplicado: 0 })) })
   d.placas = [
-    PL('A1_renos_cafe', 'café A1', 372, 96, 'Imprimiendo', 1, [[it(5, 2), 1], [it(1, 1), 1]], ahora - 2.5 * H, null, null, [[0, 96]]),
+    PL('A1_renos_cafe', 'café A1', 372, 96, 'Imprimiendo', 1, [[it(5, 2), 1], [it(1, 1), 1]], ahora - (pctDemo != null ? (pctDemo / 100) * 372 * 6e4 : 2.5 * H), null, null, [[0, 96]]),
     PL('A2_esferas_rojo_blanco', 'rojo A2 + blanco A3', 177, 41, 'En cola', 2, [[it(4, 1), 3]], null, null, null, [[1, 25], [2, 16]]),
     PL('A3_osos_blanco', 'blanco A3', 640, 180, 'En cola', 3, [[it(4, 2), 2], [it(3, 2), 1]], null, null, 'Con soporte', [[2, 180]]),
     PL('A4_santas_rojo', 'rojo A2', 311, 104, 'En cola', 4, [[it(4, 3), 2], [it(5, 1), 1]], null, null, null, [[1, 104]]),

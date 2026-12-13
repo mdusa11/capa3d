@@ -11,7 +11,7 @@ const ls = {
 }
 
 async function cargar() {
-  if (DEMO) return (await import('./demo.js')).datosDemo
+  if (DEMO) return (await import('./catalogo-demo.js')).datosDemo
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/capa3d_catalogo`, {
     method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' }, body: '{}',
   })

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion'
 import { COLOR, alerta } from './calc'
 
 const P = {
+  hoy: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6',
   tablero: 'M4 4h5v16H4zM10 4h4v10h-4zM15 4h5v13h-5z',
   entregas: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
   productos: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
@@ -84,7 +85,7 @@ export function Modal({ onClose, titulo, children, ancho }) {
     </motion.div>
   )
 }
-export { AnimatePresence, motion }
+export { AnimatePresence, motion, MotionConfig }
 
 export const Vacio = ({ titulo, texto, accion }) => (
   <div className="vacio">
