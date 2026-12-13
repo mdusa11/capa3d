@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { resumen, mxn } from './calc'
-import { Vacio, motion } from './ui'
+import { Icon, Vacio, motion } from './ui'
 
 const corto = n => (Math.abs(n) >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n)))
 
@@ -42,10 +42,10 @@ function Barras({ filas, val, fmt, color }) {
   )
 }
 
-export default function Finanzas({ datos }) {
+export default function Finanzas({ datos, onNuevo }) {
   const r = useMemo(() => resumen(datos), [datos])
   const meta = datos.ajustes.meta_ganancia
-  if (!datos.pedidos.length) return <Vacio titulo="Sin datos todavía" texto="Con pedidos y precios capturados verás ingresos, costos y ganancia aquí." />
+  if (!datos.pedidos.length) return <Vacio titulo="Sin datos todavía" texto="Con pedidos y precios capturados verás ingresos, costos y ganancia aquí." accion={<button className="btn primario" onClick={onNuevo}><Icon n="mas" s={18} />Nuevo pedido</button>} />
   const pct = meta ? Math.min((r.gananciaMes / meta) * 100, 100) : 0
   const kpis = [
     ['Ingresos', mxn(r.ingresos), 'naranja'], ['Costos', mxn(r.costos), 'gris'], ['Ganancia', mxn(r.ganancia), 'verde'],
@@ -76,7 +76,7 @@ export default function Finanzas({ datos }) {
         <div className="panel"><h3>Por producto (ingresos)</h3>
           {r.masVendidos.some(x => x.ingresos) ? <Barras filas={[...r.masVendidos].sort((a, b) => b.ingresos - a.ingresos)} val={x => x.ingresos} fmt={mxn} color="var(--naranja)" /> : <p className="sub">Captura precios para ver esta gráfica.</p>}
         </div>
-        <div className="panel"><h3>Más vendidos</h3><Barras filas={r.masVendidos} val={x => x.unidades} fmt={n => `${n} pzas`} color="var(--tinta)" /></div>
+        <div className="panel"><h3>Más vendidos</h3><Barras filas={r.masVendidos} val={x => x.unidades} fmt={n => `${n} pzas`} color="var(--texto2)" /></div>
         <div className="panel"><h3>Más rentables</h3>
           {r.masRentables.length ? <Barras filas={r.masRentables} val={x => Math.max(x.ganancia, 0)} fmt={n => mxn(n)} color="var(--verde)" /> : <p className="sub">Aparecen cuando los pedidos y productos tienen precio.</p>}
         </div>

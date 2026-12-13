@@ -1,10 +1,45 @@
-import { useState } from 'react'
-import { ESTADOS, COLOR, COLOR_PLACA, avance, totalPedido, costoPedido, num, mxn, fechaLarga, fotoDe, placasDeItem } from './calc'
+import { useEffect, useRef, useState } from 'react'
+import { ESTADOS, COLOR, COLOR_PLACA, avance, estadoPago, totalPedido, costoPedido, num, mxn, fechaLarga, fotoDe, placasDeItem } from './calc'
 import { Icon, Modal, Estado, Alerta, Progreso, Foto } from './ui'
 
-export function Detalle({ ped, datos, onCerrar, onEstado, onAvance, onEditar, onBorrar }) {
+function Pagado({ ped, onPago }) {
+  const [ed, setEd] = useState(false), [v, setV] = useState('')
+  const guardar = () => { setEd(false); v !== '' && num(v) !== num(ped.pagado) && onPago(ped.id, Math.max(num(v), 0)) }
+  return ed
+    ? <input className="pago-ed" type="number" min="0" step="any" inputMode="decimal" autoFocus value={v} onChange={e => setV(e.target.value)} onBlur={guardar}
+        onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setV(''); setEd(false) } }} aria-label="Total pagado" />
+    : <button className="pago-monto" onClick={() => { setV(String(num(ped.pagado))); setEd(true) }} title="Toca para editar">{mxn(ped.pagado)}<Icon n="editar" s={14} /></button>
+}
+
+function Pago({ ped, onPago, foco }) {
+  const ep = estadoPago(ped), [abono, setAbono] = useState('')
+  const ref = useRef(null)
+  useEffect(() => { foco === 'pago' && ref.current?.scrollIntoView({ block: 'center' }) }, [foco])
+  const sumar = e => { e.preventDefault(); const a = num(abono); if (a > 0) { onPago(ped.id, num(ped.pagado) + a); setAbono('') } }
+  return (
+    <section className="pago" ref={ref} aria-label="Pago">
+      <div className="pago-cab">
+        <span className={`chip-pago pg-${ep.tipo}`}>{ep.texto}</span>
+        {ep.tipo === 'debe' && <button className="btn primario" onClick={() => onPago(ped.id, ep.tot)}><Icon n="check" s={18} />Ya pagó todo</button>}
+      </div>
+      <dl className="pago-num">
+        <div><dt>Total</dt><dd>{mxn(ep.tot)}</dd></div>
+        <div><dt>Anticipo</dt><dd>{mxn(ped.anticipo)}</dd></div>
+        <div><dt>Pagado</dt><dd><Pagado key={ped.pagado} ped={ped} onPago={onPago} /></dd></div>
+        <div><dt>Por cobrar</dt><dd className={ep.deb ? 'deb' : 'ok'}>{mxn(ep.deb)}</dd></div>
+      </dl>
+      {ep.tipo !== 'sin' && (
+        <form className="abono" onSubmit={sumar}>
+          <input type="number" min="0" step="any" inputMode="decimal" placeholder="Abono (MXN)" value={abono} onChange={e => setAbono(e.target.value)} aria-label="Monto del abono" />
+          <button className="btn" disabled={num(abono) <= 0}>Registrar abono</button>
+        </form>
+      )}
+    </section>
+  )
+}
+
+export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onEditar, onBorrar, onPago }) {
   const av = avance(ped), tot = totalPedido(ped), cost = costoPedido(ped, datos.productos, datos.ajustes)
-  const deb = Math.max(tot - num(ped.pagado), 0)
   return (
     <Modal titulo={ped.cliente} onClose={onCerrar} ancho={620}>
       <div className="det-cab">
@@ -42,13 +77,8 @@ export function Detalle({ ped, datos, onCerrar, onEstado, onAvance, onEditar, on
         ))}
         {!ped.items.length && <li className="sub">Sin renglones.</li>}
       </ul>
-      <div className="calculo">
-        <span>Total <b>{mxn(tot)}</b></span>
-        <span>Anticipo <b>{mxn(ped.anticipo)}</b></span>
-        <span>Pagado <b>{mxn(ped.pagado)}</b></span>
-        <span>Por cobrar <b className={deb ? 'deb' : 'ok'}>{mxn(deb)}</b></span>
-        {cost > 0 && <span>Ganancia est. <b>{mxn(tot - cost)}</b></span>}
-      </div>
+      <Pago ped={ped} onPago={onPago} foco={foco} />
+      {cost > 0 && <p className="calculo"><span>Costo est. <b>{mxn(cost)}</b></span><span>Ganancia est. <b>{mxn(tot - cost)}</b></span></p>}
       {ped.notas && <p className="notas">{ped.notas}</p>}
       <div className="form-pie">
         <button className="btn peligro" onClick={() => onBorrar(ped)}><Icon n="basura" s={18} />Borrar</button>
@@ -97,7 +127,7 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
           <label>Fecha de entrega<input type="date" value={f.entrega} onChange={set('entrega')} /></label>
           <label>Estado<select value={f.estado} onChange={set('estado')}>{ESTADOS.map(e => <option key={e}>{e}</option>)}</select></label>
           <label>Anticipo (MXN)<input type="number" min="0" step="any" inputMode="decimal" value={f.anticipo} onChange={set('anticipo')} /></label>
-          <label>Pagado (MXN)<input type="number" min="0" step="any" inputMode="decimal" value={f.pagado} onChange={set('pagado')} /></label>
+          <label>Pagado (MXN)<input type="number" min="0" step="any" inputMode="decimal" value={f.pagado} onChange={set('pagado')} /><small>Total que ya te pagó hasta hoy</small></label>
         </div>
         <fieldset className="renglones">
           <legend>Renglones</legend>

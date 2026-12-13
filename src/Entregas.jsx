@@ -72,7 +72,7 @@ function Calendario({ pedidos, onAbrir }) {
   )
 }
 
-export default function Entregas({ datos, onAbrir }) {
+export default function Entregas({ datos, onAbrir, onNuevo }) {
   const [modo, setModo] = useState('lista')
   const [todos, setTodos] = useState(false)
   const base = datos.pedidos.filter(p => p.estado !== 'Cancelado')
@@ -90,7 +90,7 @@ export default function Entregas({ datos, onAbrir }) {
       </div>
       {modo === 'calendario' ? <Calendario pedidos={base} onAbrir={onAbrir} />
         : lista.length ? <Lista pedidos={lista} onAbrir={onAbrir} />
-        : <Vacio titulo="Sin entregas pendientes" texto="Cuando captures pedidos con fecha, aparecerán aquí ordenados." />}
+        : <Vacio titulo="Sin entregas pendientes" texto="Cuando captures pedidos con fecha, aparecerán aquí ordenados." accion={<button className="btn primario" onClick={onNuevo}><Icon n="mas" s={18} />Nuevo pedido</button>} />}
     </div>
   )
 }

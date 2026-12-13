@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { FLUJO, ESTADOS, COLOR, avance, totalPedido, num, mxn, fechaLarga, porEntrega, fotoDe } from './calc'
+import { FLUJO, ESTADOS, COLOR, avance, estadoPago, fechaLarga, porEntrega, fotoDe } from './calc'
 import { Icon, Estado, Alerta, Progreso, Vacio, Foto, motion, AnimatePresence, useAncho } from './ui'
 
 function Tarjeta({ p, productos, onAbrir, onEstado }) {
-  const av = avance(p), tot = totalPedido(p), deb = Math.max(tot - num(p.pagado), 0)
+  const av = avance(p), ep = estadoPago(p)
   const i = ESTADOS.indexOf(p.estado)
   const prev = i > 0 && i <= 3 ? ESTADOS[i - 1] : null
   const sig = i < 3 ? ESTADOS[i + 1] : null
@@ -31,7 +31,9 @@ function Tarjeta({ p, productos, onAbrir, onEstado }) {
       <p className="t-res">{resumen || 'Sin renglones'}</p>
       <div className="t-fila t-meta">
         <span>{fechaLarga(p.entrega)}</span>
-        {tot > 0 && <span className={deb > 0 ? 'deb' : 'ok'}>{deb > 0 ? `Debe ${mxn(deb)}` : 'Pagado'}</span>}
+        {ep.tipo === 'debe'
+          ? <button className="chip-pago pg-debe tocable" onClick={e => { e.stopPropagation(); onAbrir(p.id, 'pago') }} aria-label={`${ep.texto}: abrir pago`}>{ep.texto}</button>
+          : ep.tipo === 'pagado' && <span className="chip-pago pg-pagado">Pagado</span>}
       </div>
       <div className="t-prog">
         <Progreso pct={av.pct} />
@@ -91,7 +93,7 @@ export default function Tablero({ datos, onAbrir, onEstado, onNuevo }) {
                 <AnimatePresence initial={false}>
                   {lista.map(p => <Tarjeta key={p.id} p={p} productos={datos.productos} onAbrir={onAbrir} onEstado={onEstado} />)}
                 </AnimatePresence>
-                {!lista.length && <p className="col-vacia">Suelta un pedido aquí</p>}
+                {!lista.length && <p className="col-vacia">{movil ? 'Sin pedidos en este estado' : 'Suelta un pedido aquí'}</p>}
               </div>
             </section>
           )

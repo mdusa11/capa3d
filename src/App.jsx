@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, DEMO } from './api'
-import { conPrecios } from './calc'
-import { Icon, Marca, AnimatePresence, motion } from './ui'
+import { conPrecios, estadoPago, mxn } from './calc'
+import { Icon, Marca, Modal, AnimatePresence, motion } from './ui'
 import Login from './Login'
 import Tablero from './Tablero'
 import Entregas from './Entregas'
@@ -23,6 +23,8 @@ export default function App() {
   const [error, setError] = useState('')
   const [vista, setVista] = useState(() => (DEMO && location.hash.slice(1)) || 'tablero')
   const [detalle, setDetalle] = useState(null)
+  const [foco, setFoco] = useState(null)
+  const [pregunta, setPregunta] = useState(null)
   const [form, setForm] = useState(null)
   const [aviso, setAviso] = useState('')
   const [tema, setTema] = useState(ls.get)
@@ -47,10 +49,22 @@ export default function App() {
   const op = async (fn, ok) => {
     try { await fn(); await cargar(clave); ok && setAviso(ok); return true } catch (e) { e.codigo === 'clave' ? salir() : setAviso(e.message); return false }
   }
-  const estado = (id, e) => {
+  const mover = (id, e) => {
     setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => (p.id === id ? { ...p, estado: e } : p)) }))
     op(() => api.estadoPedido(clave, id, e))
   }
+  const estado = (id, e) => {
+    const p = datos.pedidos.find(x => x.id === id), ep = p && estadoPago(p)
+    if (e === 'Entregado' && p.estado !== 'Entregado' && ep.deb > 0) setPregunta({ id, ped: p, deb: ep.deb, tot: ep.tot })
+    else mover(id, e)
+  }
+  const responder = async pago => {
+    const q = pregunta; setPregunta(null)
+    if (pago) await op(() => api.pago(clave, q.id, q.tot), 'Marcado como pagado')
+    mover(q.id, 'Entregado')
+  }
+  const pagar = (id, monto) => op(() => api.pago(clave, id, monto), 'Pago registrado')
+  const abrir = (id, f = null) => { setFoco(f); setDetalle(id) }
   const avance = (itemId, h) => {
     setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => (i.id === itemId ? { ...i, hechas: Math.max(0, Math.min(h, i.cantidad)) } : i)) })) }))
     op(() => api.avanceItem(clave, itemId, h))
@@ -77,12 +91,12 @@ export default function App() {
         {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
         {!datos ? <div className="cargando"><span /><span /><span /></div> : (
           <motion.div key={vista} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-            {vista === 'tablero' && <Tablero datos={datos} onAbrir={setDetalle} onEstado={estado} onNuevo={() => setForm({})} />}
-            {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={setDetalle}
+            {vista === 'tablero' && <Tablero datos={datos} onAbrir={abrir} onEstado={estado} onNuevo={() => setForm({})} />}
+            {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={abrir}
               onGuardar={p => op(() => api.guardarPlaca(clave, p), 'Placa guardada')} onBorrar={id => op(() => api.borrarPlaca(clave, id), 'Placa borrada')} />}
-            {vista === 'entregas' && <Entregas datos={datos} onAbrir={setDetalle} />}
+            {vista === 'entregas' && <Entregas datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} />}
             {vista === 'productos' && <Productos datos={datos} onGuardar={p => op(() => api.guardarProducto(clave, p), 'Producto guardado')} onBorrar={id => op(() => api.borrarProducto(clave, id), 'Producto borrado')} />}
-            {vista === 'finanzas' && <Finanzas datos={datos} />}
+            {vista === 'finanzas' && <Finanzas datos={datos} onNuevo={() => setForm({})} />}
             {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
               onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
             {vista === 'ajustes' && <Ajustes datos={datos} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')} />}
@@ -91,10 +105,22 @@ export default function App() {
       </main>
       <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
       <AnimatePresence>
-        {ped && !form && <Detalle key="det" ped={ped} datos={datos} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onEditar={p => setForm(p)}
+        {ped && !form && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onEditar={p => setForm(p)}
           onBorrar={async p => { if (confirm(`¿Borrar el pedido de «${p.cliente}»? No se puede deshacer.`)) { setDetalle(null); await op(() => api.borrarPedido(clave, p.id), 'Pedido borrado') } }} />}
         {form && <Formulario key="form" ped={form.id ? form : null} datos={datos} onCerrar={() => setForm(null)}
           onGuardar={async p => { if (await op(() => api.guardarPedido(clave, p), 'Pedido guardado')) setForm(null) }} />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {pregunta && (
+          <Modal key="preg" titulo="¿Ya te pagó?" onClose={() => setPregunta(null)} ancho={440}>
+            <p><b>{pregunta.ped.cliente}</b> debe {mxn(pregunta.deb)} de {mxn(pregunta.tot)}. ¿Ya te pagó los {mxn(pregunta.deb)}?</p>
+            <div className="pregunta">
+              <button className="btn primario" onClick={() => responder(true)}>Sí, pagó todo</button>
+              <button className="btn" onClick={() => responder(false)}>Todavía debe</button>
+            </div>
+            <button className="btn" onClick={() => setPregunta(null)}>Cancelar, no entregar aún</button>
+          </Modal>
+        )}
       </AnimatePresence>
       <AnimatePresence>{aviso && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status">{aviso}</motion.div>}</AnimatePresence>
     </div>

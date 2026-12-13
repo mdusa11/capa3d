@@ -160,3 +160,10 @@ export function avisosFilamento(datos) {
   }
   return av
 }
+
+// Estado de pago de un pedido: Pagado / Debe $X / Sin precio.
+export const estadoPago = ped => {
+  const tot = totalPedido(ped), deb = Math.max(tot - num(ped.pagado), 0)
+  if (!tot) return { tipo: 'sin', texto: 'Sin precio', deb: 0, tot }
+  return deb > 0 ? { tipo: 'debe', texto: `Debe ${mxn(deb)}`, deb, tot } : { tipo: 'pagado', texto: 'Pagado', deb: 0, tot }
+}
