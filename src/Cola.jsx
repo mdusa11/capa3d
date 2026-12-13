@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { COLOR_PLACA, avisosFilamento, cadenaCola, fmtDur, fmtG, fmtHora, indiceItems, fotoDe, nombreRollo, num, pesado } from './calc'
+import { COLOR_PLACA, avisosFilamento, tienePiezas, cadenaCola, fmtDur, fmtG, fmtHora, indiceItems, fotoDe, nombreRollo, num, pesado } from './calc'
 import { Icon, Modal, Progreso, Vacio, Foto, motion, AnimatePresence } from './ui'
 
 function Chips({ placa, idx, onAbrirPedido }) {
@@ -7,11 +7,14 @@ function Chips({ placa, idx, onAbrirPedido }) {
   if (!l.length) return <p className="sub p-sin">Sin renglones ligados</p>
   return (
     <div className="p-chips">
-      {l.map(x => (
-        <button key={x.item_id} className="chip-ped" onClick={e => { e.stopPropagation(); onAbrirPedido(x.pedido.id) }} title={x.item.producto}>
-          {x.pedido.cliente}<b>{x.cantidad}× {x.item.producto}</b>
-        </button>
-      ))}
+      {l.map(x => {
+        const z = x.pieza_id && x.item.piezas?.find(q => q.id === x.pieza_id)
+        return (
+          <button key={x.pieza_id || x.item_id} className="chip-ped" onClick={e => { e.stopPropagation(); onAbrirPedido(x.pedido.id) }} title={x.item.producto}>
+            {x.pedido.cliente}<b>{z ? `${x.cantidad > 1 ? `${x.cantidad}× ` : ''}${z.nombre} · ${x.item.producto}` : `${x.cantidad}× ${x.item.producto}`}</b>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -117,24 +120,27 @@ function Historial({ lista, onEstado, onEditar }) {
 
 function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
   const bloqueada = placa?.estado === 'Terminada'
-  const ini = {}
-  placa?.items?.forEach(i => (ini[i.item_id] = String(i.cantidad)))
+  const ini = {}, iniP = {}
+  placa?.items?.forEach(i => (i.pieza_id ? (iniP[i.pieza_id] = String(i.cantidad)) : (ini[i.item_id] = String(i.cantidad))))
   const [f, setF] = useState({
     nombre: placa?.nombre || '', colores: placa?.colores || '', horas: placa ? Math.floor(placa.minutos / 60) : '', min: placa ? placa.minutos % 60 : '',
     gramos: placa?.gramos ?? '', notas: placa?.notas || '',
   })
   const [sel, setSel] = useState(ini)
+  const [selP, setSelP] = useState(iniP)
   const rollos = (datos.rollos || []).filter(r => r.activo || placa?.filamentos?.some(x => x.rollo_id === r.id))
   const [fil, setFil] = useState(() => (placa?.filamentos || []).map(x => ({ rollo_id: x.rollo_id, gramos: String(x.gramos) })))
   const [manual, setManual] = useState(() => (placa?.filamentos?.length || 0) > 1 || (placa?.filamentos?.length === 1 && num(placa.filamentos[0].gramos) !== num(placa.gramos)))
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
-  const otras = {}
-  for (const x of datos.placas) if (x.id !== placa?.id && (x.estado === 'En cola' || x.estado === 'Imprimiendo')) x.items.forEach(i => (otras[i.item_id] = (otras[i.item_id] || 0) + i.cantidad))
+  const otras = {}, otrasP = {}
+  for (const x of datos.placas) if (x.id !== placa?.id && (x.estado === 'En cola' || x.estado === 'Imprimiendo')) x.items.forEach(i => (i.pieza_id ? (otrasP[i.pieza_id] = (otrasP[i.pieza_id] || 0) + i.cantidad) : (otras[i.item_id] = (otras[i.item_id] || 0) + i.cantidad)))
+  const pendiente = z => z.hechas < z.cantidad || z.id in selP
   const grupos = datos.pedidos
-    .filter(p => p.estado !== 'Entregado' && p.estado !== 'Cancelado' || p.items.some(i => i.id in sel))
-    .map(p => ({ p, items: p.items.filter(i => i.hechas < i.cantidad || i.id in sel) })).filter(g => g.items.length)
+    .filter(p => p.estado !== 'Entregado' && p.estado !== 'Cancelado' || p.items.some(i => i.id in sel || i.piezas?.some(z => z.id in selP)))
+    .map(p => ({ p, items: p.items.filter(i => (tienePiezas(i) ? i.piezas.some(pendiente) : i.hechas < i.cantidad || i.id in sel)) })).filter(g => g.items.length)
   const alternar = i => setSel(s => { const n = { ...s }; i.id in n ? delete n[i.id] : (n[i.id] = String(Math.max(1, i.cantidad - i.hechas - (otras[i.id] || 0)))); return n })
+  const alternarP = z => setSelP(s => { const n = { ...s }; z.id in n ? delete n[z.id] : (n[z.id] = String(Math.max(1, z.cantidad - z.hechas - (otrasP[z.id] || 0)))); return n })
   const sigue = fil.length === 1 && !manual
   const gr = (x) => (sigue ? f.gramos : x.gramos)
   const usados = new Set(fil.map(x => x.rollo_id))
@@ -147,7 +153,10 @@ function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
     await onGuardar({
       ...(placa?.id ? { id: placa.id } : {}), nombre: f.nombre.trim(), colores: f.colores.trim() || null,
       minutos: Math.round(num(f.horas) * 60 + num(f.min)), gramos: num(f.gramos), notas: f.notas.trim() || null,
-      items: Object.entries(sel).map(([item_id, c]) => ({ item_id, cantidad: Math.max(1, Math.round(num(c, 1))) })),
+      items: [
+        ...Object.entries(sel).map(([item_id, c]) => ({ item_id, cantidad: Math.max(1, Math.round(num(c, 1))) })),
+        ...datos.pedidos.flatMap(p => p.items).flatMap(i => (i.piezas || []).filter(z => z.id in selP).map(z => ({ item_id: i.id, pieza_id: z.id, cantidad: Math.max(1, Math.round(num(selP[z.id], 1))) }))),
+      ],
       filamentos: fil.map(x => ({ rollo_id: x.rollo_id, gramos: num(gr(x)) })),
     })
     setBusy(false)
@@ -189,12 +198,27 @@ function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
           </div>}
         </fieldset>
         <fieldset className="renglones">
-          <legend>Piezas que lleva (pedidos pendientes)</legend>
+          <legend>Qué lleva (pedidos pendientes; los sets se eligen pieza por pieza)</legend>
           {bloqueada && <p className="aviso">Esta placa ya está terminada: sus piezas ya se sumaron al avance. Regrésala a la cola para cambiarlas.</p>}
           {grupos.map(({ p, items }) => (
             <div key={p.id} className="pick-ped">
               <h4>{p.cliente}</h4>
               {items.map(i => {
+                if (tienePiezas(i)) return (
+                  <div key={i.id} className="pick-set">
+                    <span className="pick-set-t"><Foto src={fotoDe(datos.productos.find(x => x.id === i.producto_id))} cls="foto mini" /><b>{i.producto}</b><small>por piezas</small></span>
+                    {i.piezas.filter(pendiente).map(z => {
+                      const on = z.id in selP
+                      return (
+                        <label key={z.id} className={`pick pick-pz${on ? ' on' : ''}`}>
+                          <input type="checkbox" checked={on} disabled={bloqueada} onChange={() => alternarP(z)} />
+                          <span className="pick-t"><b>{z.nombre}</b><small>{z.color ? `${z.color} · ` : ''}Faltan {z.cantidad - z.hechas} de {z.cantidad}{otrasP[z.id] ? ` · ${otrasP[z.id]} en otras placas` : ''}</small></span>
+                          {on && z.cantidad > 1 && <input className="n" type="number" min="1" max={z.cantidad} inputMode="numeric" value={selP[z.id]} disabled={bloqueada} onClick={e => e.stopPropagation()} onChange={e => setSelP(s => ({ ...s, [z.id]: e.target.value }))} aria-label={`Cantidad de ${z.nombre} en esta placa`} />}
+                        </label>
+                      )
+                    })}
+                  </div>
+                )
                 const on = i.id in sel, falta = i.cantidad - i.hechas
                 return (
                   <label key={i.id} className={`pick${on ? ' on' : ''}`}>

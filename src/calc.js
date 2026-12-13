@@ -18,9 +18,15 @@ export const costoPedido = (ped, prods, aj) =>
     const p = prods.find(x => x.id === i.producto_id)
     return s + (p ? i.cantidad * costoProducto(p, aj) : 0)
   }, 0)
+// Piezas: un renglón con piezas avanza por ellas; hechas del renglón = sets completos (mismo cálculo que el servidor).
+export const tienePiezas = i => (i.piezas?.length || 0) > 0
+export const hechasDePiezas = i => Math.max(0, Math.min(i.cantidad, ...i.piezas.map(z => Math.floor((z.hechas * i.cantidad) / z.cantidad))))
+export const avanceItem = i => (tienePiezas(i)
+  ? { hechas: i.piezas.reduce((s, z) => s + z.hechas, 0), total: i.piezas.reduce((s, z) => s + z.cantidad, 0) }
+  : { hechas: i.hechas, total: i.cantidad })
 export const avance = ped => {
-  const total = ped.items.reduce((s, i) => s + i.cantidad, 0)
-  const hechas = ped.items.reduce((s, i) => s + i.hechas, 0)
+  const t = ped.items.map(avanceItem)
+  const total = t.reduce((s, x) => s + x.total, 0), hechas = t.reduce((s, x) => s + x.hechas, 0)
   return { total, hechas, pct: total ? (hechas / total) * 100 : 0 }
 }
 
@@ -84,8 +90,8 @@ export const indiceItems = datos => {
   for (const p of datos.pedidos) for (const i of p.items) m.set(i.id, { pedido: p, item: i })
   return m
 }
-export const placasDeItem = (placas, itemId) =>
-  (placas || []).flatMap(p => { const x = p.items.find(i => i.item_id === itemId); return x ? [{ placa: p, cantidad: x.cantidad }] : [] })
+export const placasDeItem = (placas, itemId, piezaId = null) =>
+  (placas || []).flatMap(p => p.items.filter(i => i.item_id === itemId && (i.pieza_id || null) === piezaId).map(x => ({ placa: p, cantidad: x.cantidad })))
 
 export const fmtDur = min => {
   const m = Math.max(0, Math.round(min)), h = Math.floor(m / 60)

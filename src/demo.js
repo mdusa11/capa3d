@@ -1,4 +1,4 @@
-import { iso, num } from './calc'
+import { iso, num, hechasDePiezas, tienePiezas } from './calc'
 
 const dia = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d) }
 const uid = () => crypto.randomUUID()
@@ -9,16 +9,19 @@ const svg = (bg, cuerpo, gorro) => 'data:image/svg+xml;utf8,' + encodeURICompone
 const FOTOS = { Reno: svg('#F1E4D0', '#8A5A3C', '#DC5620'), Santa: svg('#F6DEDA', '#F3D2B8', '#C0392B'), Muñeco: svg('#DCE9EF', '#FFFFFF', '#1F6B5B'), Oso: svg('#EBDDCB', '#B98B63', '#DC5620'), Jengibre: svg('#F3E2C7', '#C98A4B', '#7A4A24') }
 
 export function crearDemo() {
-  const P = (nombre, precio, gramos, horas, otros) => ({ id: uid(), nombre, foto: null, foto_data: FOTOS[Object.keys(FOTOS).find(k => nombre.startsWith(k))] || null, precio, gramos, horas, otros })
+  const Z = (nombre, cantidad = 1, color = null) => ({ nombre, cantidad, color })
+  const P = (nombre, precio, gramos, horas, otros, piezas = []) => ({ id: uid(), piezas: piezas.map(z => ({ id: uid(), ...z })), nombre, foto: null, foto_data: FOTOS[Object.keys(FOTOS).find(k => nombre.startsWith(k))] || null, precio, gramos, horas, otros })
   const productos = [
     P('Reno', 120, 58, 3.4, 8), P('Santa', 140, 62, 4.1, 10), P('Muñeco de nieve', 110, 45, 2.9, 6),
     P('Oso', 130, 59, 4.2, 8), P('Jengibre', 100, 38, 2.5, 6), P('Esfera con nombre', 95, 10, 0.75, 5),
     P('Grinch con nombre (10 cm)', 150, 10.25, 0.68, 12), P('Stand para Nintendo Switch', 220, 58, 2.87, 0),
+    P('Set Grinch mesa del 24', 450, 340, 22, 30, [Z('Grinch', 1, 'verde'), Z('Árbol', 1, 'verde'), Z('Letreros/flechas', 1, 'rojo'), Z('Maceta', 1, 'negro'), Z('Postes y patas', 1, 'café'), Z('Sillón', 1, 'rojo'), Z('Base de nieve', 1, 'blanco')]),
   ]
   const pr = n => productos.find(p => p.nombre.startsWith(n))
-  const I = (n, cant, hechas, pers) => {
+  const I = (n, cant, hechas, pers, hp) => {
     const p = pr(n)
-    return { id: uid(), producto_id: p?.id || null, producto: p?.nombre || n, cantidad: cant, personalizacion: pers || null, precio_unitario: p?.precio ?? null, hechas }
+    const piezas = hp ? p.piezas.map((z, k) => ({ id: uid(), nombre: z.nombre, color: z.color, cantidad: z.cantidad * cant, hechas: hp[k] ?? 0 })) : []
+    return { id: uid(), piezas, producto_id: p?.id || null, producto: p?.nombre || n, cantidad: cant, personalizacion: pers || null, precio_unitario: p?.precio ?? null, hechas }
   }
   const ped = (cliente, entrega, estado, items, pagado = 0, anticipo = 0, notas = null, telefono = null) =>
     ({ id: uid(), cliente, telefono, entrega, estado, anticipo, pagado, notas, creado: new Date().toISOString(), items })
@@ -33,7 +36,7 @@ export function crearDemo() {
       ped('Pedido 5', dia(1), 'Pendiente', [I('Santa', 1, 0), I('Reno', 1, 0)], 0, 0),
       ped('Pedido 6', dia(4), 'Imprimiendo', [I('Grinch', 4, 4, 'Fer, Gabo, Hugo, Iris')], 300, 300),
       ped('Pedido 7 (personal)', null, 'Listo', [I('Stand', 1, 1)], 0, 0),
-      ped('Pedido 8 (personal)', dia(12), 'Pendiente', [I('Grinch en sillón', 1, 0), I('Árbol 18 cm', 1, 0), I('Letrero Whoville', 1, 0)], 0, 0),
+      ped('Pedido 8 (personal)', dia(12), 'Pendiente', [I('Set Grinch', 1, 0, null, [1, 1, 1, 1, 0, 0, 0])], 0, 0),
       ped('Pedido 9', dia(-34), 'Entregado', [I('Reno', 4, 4), I('Jengibre', 4, 4)], 880, 0),
       ped('Pedido 10', dia(-60), 'Entregado', [I('Oso', 6, 6), I('Esfera', 6, 6)], 1350, 0),
       ped('Pedido 11', dia(6), 'Cancelado', [I('Santa', 2, 0)], 0, 0),
@@ -50,7 +53,7 @@ export function crearDemo() {
   d.rollos = rollos
   const ahora = Date.now(), H = 36e5
   const PL = (nombre, colores, minutos, gramos, estado, orden, items, inicio = null, fin = null, notas = null, fil = []) =>
-    ({ id: uid(), filamentos: fil.map(([r, g]) => ({ rollo_id: rollos[r].id, gramos: g, aplicado: ['Terminada'].includes(estado) ? g : 0 })), nombre, colores, minutos, gramos, estado, orden, inicio: inicio && new Date(inicio).toISOString(), fin: fin && new Date(fin).toISOString(), notas, creado: new Date().toISOString(), items: items.map(([item_id, cantidad]) => ({ item_id, cantidad, aplicado: 0 })) })
+    ({ id: uid(), filamentos: fil.map(([r, g]) => ({ rollo_id: rollos[r].id, gramos: g, aplicado: ['Terminada'].includes(estado) ? g : 0 })), nombre, colores, minutos, gramos, estado, orden, inicio: inicio && new Date(inicio).toISOString(), fin: fin && new Date(fin).toISOString(), notas, creado: new Date().toISOString(), items: items.map(([item_id, cantidad, pieza_id = null]) => ({ item_id, pieza_id, cantidad, aplicado: 0 })) })
   d.placas = [
     PL('A1_renos_cafe', 'café A1', 372, 96, 'Imprimiendo', 1, [[it(5, 2), 1], [it(1, 1), 1]], ahora - 2.5 * H, null, null, [[0, 96]]),
     PL('A2_esferas_rojo_blanco', 'rojo A2 + blanco A3', 177, 41, 'En cola', 2, [[it(4, 1), 3]], null, null, null, [[1, 25], [2, 16]]),
@@ -62,10 +65,21 @@ export function crearDemo() {
     PL('B2_plaquitas', 'blanco A3 + rojo A2', 87, 34, 'Terminada', 8, [[it(2, 1), 5]], ahora - 22 * H, ahora - 20.5 * H),
     PL('B3_rojo_primero', 'rojo A2', 514, 145, 'Falló', 9, [[it(4, 3), 2]], ahora - 12 * H, ahora - 9 * H, 'Se despegó al 69%'),
   ]
+  const set8 = d.pedidos[7].items[0], pz = n => set8.piezas.find(z => z.nombre === n).id
+  d.placas.push(
+    PL('20_BLANCO_P8_base_y_nieve', 'blanco A3', 98, 50, 'En cola', 10, [[set8.id, 1, pz('Base de nieve')]], null, null, null, [[2, 50]]),
+    PL('09_CAFE_postes_P8', 'café A1', 120, 40, 'En cola', 11, [[set8.id, 1, pz('Postes y patas')]], null, null, null, [[0, 40]]),
+  )
   const clon = () => structuredClone(d)
   const demora = async v => (await new Promise(r => setTimeout(r, 60)), v)
   const itemPorId = id => d.pedidos.flatMap(p => p.items).find(i => i.id === id)
-  const revertir = pl => (devolver(pl), pl.items.forEach(r => { const i = itemPorId(r.item_id); i && (i.hechas = Math.max(i.hechas - r.aplicado, 0)); r.aplicado = 0 }))
+  const piezaPorId = id => d.pedidos.flatMap(p => p.items).flatMap(i => i.piezas).find(z => z.id === id)
+  const sinc = i => { if (i && tienePiezas(i)) i.hechas = hechasDePiezas(i) }
+  const revertir = pl => (devolver(pl), pl.items.forEach(r => {
+    if (r.pieza_id) { const z = piezaPorId(r.pieza_id); z && (z.hechas = Math.max(z.hechas - r.aplicado, 0)) }
+    else { const i = itemPorId(r.item_id); i && !tienePiezas(i) && (i.hechas = Math.max(i.hechas - r.aplicado, 0)) }
+    sinc(itemPorId(r.item_id)); r.aplicado = 0
+  }))
   const rollo_ = id => d.rollos.find(r => r.id === id)
   const unir = l => {
     const m = new Map()
@@ -80,7 +94,8 @@ export function crearDemo() {
     datos: async () => demora(clon()),
     guardarProducto: async (_, p) => {
       const id = p.id || uid()
-      const nuevo = { ...p, id }
+      const ant = d.productos.find(x => x.id === id)
+      const nuevo = { ...p, id, piezas: p.piezas ? p.piezas.filter(z => z.nombre?.trim()).map(z => ({ id: z.id || uid(), nombre: z.nombre.trim(), cantidad: Math.max(1, num(z.cantidad, 1)), color: z.color || null })) : ant?.piezas || [] }
       const i = d.productos.findIndex(x => x.id === id)
       i < 0 ? d.productos.push(nuevo) : (d.productos[i] = nuevo)
       return demora({ ok: true, id })
@@ -92,7 +107,15 @@ export function crearDemo() {
     },
     guardarPedido: async (_, p) => {
       const id = p.id || uid()
-      const nuevo = { ...p, id, creado: ped_(id)?.creado || new Date().toISOString(), items: p.items.map(i => ({ ...i, id: i.id || uid(), hechas: Math.min(i.hechas || 0, i.cantidad) })) }
+      const items = p.items.map(i => {
+        const cantidad = Math.max(1, num(i.cantidad, 1)), ant = itemPorId(i.id)
+        const piezas = i.piezas ? i.piezas.filter(z => z.nombre?.trim()).map(z => { const c = Math.max(1, num(z.cantidad, 1)); return { id: z.id || uid(), nombre: z.nombre.trim(), color: z.color || null, cantidad: c, hechas: Math.min(Math.max(num(z.hechas), 0), c) } }) : ant?.piezas || []
+        const n = { ...i, id: i.id || uid(), cantidad, piezas, hechas: Math.min(i.hechas || 0, cantidad) }
+        sinc(n); return n
+      })
+      const vivas = new Set(items.flatMap(i => i.piezas.map(z => z.id)))
+      d.placas.forEach(pl => (pl.items = pl.items.filter(r => !r.pieza_id || vivas.has(r.pieza_id))))
+      const nuevo = { ...p, id, creado: ped_(id)?.creado || new Date().toISOString(), items }
       const i = d.pedidos.findIndex(x => x.id === id)
       i < 0 ? d.pedidos.push(nuevo) : (d.pedidos[i] = nuevo)
       return demora({ ok: true, id })
@@ -100,7 +123,7 @@ export function crearDemo() {
     borrarPedido: async (_, id) => { d.pedidos = d.pedidos.filter(p => p.id !== id); return demora({ ok: true }) },
     guardarPlaca: async (_, p) => {
       const id = p.id || uid(), ant = d.placas.find(x => x.id === id)
-      const items = ant?.estado === 'Terminada' ? ant.items : (p.items || []).filter(x => x.item_id).map(x => ({ item_id: x.item_id, cantidad: x.cantidad, aplicado: 0 }))
+      const items = ant?.estado === 'Terminada' ? ant.items : (p.items || []).flatMap(x => { const z = x.pieza_id && piezaPorId(x.pieza_id); if (z) return [{ item_id: d.pedidos.flatMap(q => q.items).find(i => i.piezas.some(y => y.id === z.id)).id, pieza_id: z.id, cantidad: Math.min(x.cantidad, z.cantidad), aplicado: 0 }]; const i = x.item_id && itemPorId(x.item_id); return i && !tienePiezas(i) && !x.pieza_id ? [{ item_id: x.item_id, pieza_id: null, cantidad: x.cantidad, aplicado: 0 }] : [] })
       const fil = ant?.estado === 'Terminada' || !p.filamentos ? ant?.filamentos || [] : unir(p.filamentos)
       const nuevo = { estado: 'En cola', inicio: null, fin: null, creado: new Date().toISOString(), orden: Math.max(0, ...d.placas.map(x => x.orden)) + 1, ...ant, ...p, id, items, filamentos: fil }
       ant ? d.placas.splice(d.placas.indexOf(ant), 1, nuevo) : d.placas.push(nuevo)
@@ -112,7 +135,11 @@ export function crearDemo() {
       if (!x || x.estado === e) return demora({ ok: true })
       if (x.estado === 'Terminada') revertir(x)
       if (e === 'Terminada') descontar(x)
-      if (e === 'Terminada') for (const r of x.items) { const i = itemPorId(r.item_id); if (i) { r.aplicado = Math.max(Math.min(r.cantidad, i.cantidad - i.hechas), 0); i.hechas += r.aplicado } }
+      if (e === 'Terminada') for (const r of x.items) {
+        if (r.pieza_id) { const z = piezaPorId(r.pieza_id); if (z) { r.aplicado = Math.max(Math.min(r.cantidad, z.cantidad - z.hechas), 0); z.hechas += r.aplicado } }
+        else { const i = itemPorId(r.item_id); if (i && !tienePiezas(i)) { r.aplicado = Math.max(Math.min(r.cantidad, i.cantidad - i.hechas), 0); i.hechas += r.aplicado } }
+        sinc(itemPorId(r.item_id))
+      }
       const antes = x.estado
       x.estado = e
       x.inicio = e === 'En cola' ? null : e === 'Imprimiendo' ? new Date().toISOString() : x.inicio || new Date().toISOString()
@@ -121,7 +148,14 @@ export function crearDemo() {
     },
     ordenPlacas: async (_, ids) => { ids.forEach((id, n) => { const x = d.placas.find(p => p.id === id); x && (x.orden = n + 1) }); return demora({ ok: true }) },
     estadoPedido: async (_, id, e) => { ped_(id).estado = e; return demora({ ok: true }) },
+    avancePieza: async (_, id, h) => {
+      const z = piezaPorId(id)
+      if (!z) return demora({ error: 'pieza' })
+      z.hechas = Math.max(0, Math.min(h, z.cantidad)); sinc(d.pedidos.flatMap(p => p.items).find(i => i.piezas.includes(z)))
+      return demora({ ok: true })
+    },
     avanceItem: async (_, id, h) => {
+      if (tienePiezas(itemPorId(id))) return demora({ error: 'piezas' })
       for (const p of d.pedidos) for (const i of p.items) if (i.id === id) i.hechas = Math.max(0, Math.min(h, i.cantidad))
       return demora({ ok: true })
     },

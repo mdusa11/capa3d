@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { costoProducto, gananciaProducto, margen, mxn, num, fotoDe } from './calc'
 import { reducirFoto } from './foto'
+import { PiezasEditor, aApi, aForm } from './Piezas'
 import { Icon, Modal, AnimatePresence, motion, Vacio, Foto } from './ui'
 
 const vacio = { nombre: '', foto: '', foto_data: '', precio: '', gramos: '', horas: '', otros: '' }
@@ -35,14 +36,15 @@ function FotoCampo({ f, setF }) {
 }
 
 function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
-  const [f, setF] = useState(toForm(prod || {}))
+  const [f, setF] = useState(() => { const { piezas, ...r } = prod || {}; return toForm(r) })
+  const [piezas, setPiezas] = useState(() => aForm(prod?.piezas))
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const costo = costoProducto(f, ajustes), gan = f.precio === '' ? null : num(f.precio) - costo
   const guardar = async e => {
     e.preventDefault(); setBusy(true)
     const n = k => (f[k] === '' ? null : +f[k])
-    await onGuardar({ ...(prod?.id ? { id: prod.id } : {}), nombre: f.nombre.trim(), foto: f.foto.trim() || null, foto_data: f.foto_data || null, precio: n('precio'), gramos: n('gramos'), horas: n('horas'), otros: n('otros') })
+    await onGuardar({ ...(prod?.id ? { id: prod.id } : {}), nombre: f.nombre.trim(), foto: f.foto.trim() || null, foto_data: f.foto_data || null, precio: n('precio'), gramos: n('gramos'), horas: n('horas'), otros: n('otros'), piezas: aApi(piezas).map(z => ({ ...z, hechas: undefined })) })
     setBusy(false)
   }
   return (
@@ -56,6 +58,11 @@ function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
           <label>Filamento (gramos)<input type="number" min="0" step="any" inputMode="decimal" value={f.gramos} onChange={set('gramos')} /></label>
           <label>Impresión (horas)<input type="number" min="0" step="any" inputMode="decimal" value={f.horas} onChange={set('horas')} /></label>
         </div>
+        <fieldset className="renglones">
+          <legend>Piezas que lleva (opcional)</legend>
+          <p className="sub pz-ayuda">Para sets que se cobran como uno pero se imprimen por partes. Cada fila: nombre, cantidad por unidad y color. Al agregarlo a un pedido se copian al renglón, multiplicadas por la cantidad.</p>
+          <PiezasEditor lista={piezas} onChange={setPiezas} mover rotulo="Cantidad por unidad" />
+        </fieldset>
         <div className="calculo">
           <span>Costo <b>{mxn(costo)}</b></span>
           <span>Ganancia <b className={gan != null && gan < 0 ? 'deb' : ''}>{gan == null ? '—' : mxn(gan)}</b></span>
@@ -92,6 +99,7 @@ export default function Productos({ datos, onGuardar, onBorrar }) {
               <motion.button layout key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -3 }} className="prod" onClick={() => setEd(p)}>
                 <div className="prod-foto"><Foto src={fotoDe(p)} cls="prod-img" /></div>
                 <h3>{p.nombre}</h3>
+                {p.piezas?.length > 0 && <span className="chip-color">Set · {p.piezas.reduce((s, z) => s + z.cantidad, 0)} piezas</span>}
                 <dl>
                   <div><dt>Precio</dt><dd>{p.precio == null ? '—' : mxn(p.precio)}</dd></div>
                   <div><dt>Costo</dt><dd>{mxn(costoProducto(p, ajustes))}</dd></div>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, DEMO } from './api'
-import { conPrecios, estadoPago, mxn } from './calc'
+import { conPrecios, estadoPago, hechasDePiezas, mxn } from './calc'
 import { Icon, Marca, Modal, AnimatePresence, motion } from './ui'
 import Login from './Login'
 import Tablero from './Tablero'
@@ -70,6 +70,14 @@ export default function App() {
     op(() => api.avanceItem(clave, itemId, h))
   }
 
+  const avancePieza = (id, h) => {
+    setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => {
+      if (!i.piezas?.some(z => z.id === id)) return i
+      const n = { ...i, piezas: i.piezas.map(z => (z.id === id ? { ...z, hechas: Math.max(0, Math.min(h, z.cantidad)) } : z)) }
+      return { ...n, hechas: hechasDePiezas(n) }
+    }) })) }))
+    op(() => api.avancePieza(clave, id, h))
+  }
   const estadoPlaca = async (id, e) => { await op(() => api.estadoPlaca(clave, id, e), e === 'Terminada' ? 'Placa terminada: avance y filamento descontados' : null) }
   const ordenPlacas = ids => {
     setDatos(d => ({ ...d, placas: d.placas.map(p => (ids.includes(p.id) ? { ...p, orden: ids.indexOf(p.id) + 1 } : p)) }))
@@ -105,7 +113,7 @@ export default function App() {
       </main>
       <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
       <AnimatePresence>
-        {ped && !form && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onEditar={p => setForm(p)}
+        {ped && !form && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)}
           onBorrar={async p => { if (confirm(`¿Borrar el pedido de «${p.cliente}»? No se puede deshacer.`)) { setDetalle(null); await op(() => api.borrarPedido(clave, p.id), 'Pedido borrado') } }} />}
         {form && <Formulario key="form" ped={form.id ? form : null} datos={datos} onCerrar={() => setForm(null)}
           onGuardar={async p => { if (await op(() => api.guardarPedido(clave, p), 'Pedido guardado')) setForm(null) }} />}

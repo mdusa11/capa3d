@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ESTADOS, COLOR, COLOR_PLACA, avance, estadoPago, totalPedido, costoPedido, num, mxn, fechaLarga, fotoDe, placasDeItem } from './calc'
+import { ESTADOS, COLOR, COLOR_PLACA, avance, avanceItem, tienePiezas, estadoPago, totalPedido, costoPedido, num, mxn, fechaLarga, fotoDe, placasDeItem } from './calc'
 import { Icon, Modal, Estado, Alerta, Progreso, Foto } from './ui'
+import { PiezasEditor, aApi, aForm, desdePlantilla, piezaNueva } from './Piezas'
 
 function Pagado({ ped, onPago }) {
   const [ed, setEd] = useState(false), [v, setV] = useState('')
@@ -38,7 +39,33 @@ function Pago({ ped, onPago, foco }) {
   )
 }
 
-export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onEditar, onBorrar, onPago }) {
+function Piezas({ i, placas, onAvancePieza }) {
+  return (
+    <ul className="piezas" aria-label={`Piezas de ${i.producto}`}>
+      {i.piezas.map(z => {
+        const listo = z.hechas >= z.cantidad, ps = placasDeItem(placas, i.id, z.id)
+        return (
+          <li key={z.id} className={listo ? 'listo' : ''}>
+            {z.cantidad === 1
+              ? <button className={`check-pz${listo ? ' on' : ''}`} role="checkbox" aria-checked={listo} aria-label={`${z.nombre}: ${listo ? 'hecha' : 'pendiente'}`} onClick={() => onAvancePieza(z.id, listo ? 0 : 1)}>{listo && <Icon n="check" s={20} />}</button>
+              : <span className="paso paso-pz">
+                  <button onClick={() => onAvancePieza(z.id, z.hechas - 1)} disabled={z.hechas <= 0} aria-label={`Menos ${z.nombre}`}><Icon n="menos" s={16} /></button>
+                  <span><b>{z.hechas}</b>/{z.cantidad}</span>
+                  <button onClick={() => onAvancePieza(z.id, z.hechas + 1)} disabled={listo} aria-label={`Más ${z.nombre}`}><Icon n="mas" s={16} /></button>
+                </span>}
+            <span className="pz-t">
+              <b>{z.nombre}</b>
+              {z.color && <small className="chip-color">{z.color}</small>}
+              {ps.map(({ placa }) => <small key={placa.id} className={`chip-placa st-${COLOR_PLACA[placa.estado]}`} title={placa.estado}><Icon n="cola" s={12} />{placa.nombre}</small>)}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvancePieza, onEditar, onBorrar, onPago }) {
   const av = avance(ped), tot = totalPedido(ped), cost = costoPedido(ped, datos.productos, datos.ajustes)
   return (
     <Modal titulo={ped.cliente} onClose={onCerrar} ancho={620}>
@@ -60,12 +87,15 @@ export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onEdit
               {i.personalizacion && <small>{i.personalizacion}</small>}
             </div>
             <span className="it-p">{i.precio_unitario == null ? '—' : mxn(i.cantidad * i.precio_unitario)}</span>
-            <div className="paso" aria-label={`Avance de ${i.producto}`}>
-              <button onClick={() => onAvance(i.id, i.hechas - 1)} disabled={i.hechas <= 0} aria-label="Menos"><Icon n="menos" s={16} /></button>
-              <span><b>{i.hechas}</b>/{i.cantidad}</span>
-              <button onClick={() => onAvance(i.id, i.hechas + 1)} disabled={i.hechas >= i.cantidad} aria-label="Más"><Icon n="mas" s={16} /></button>
-            </div>
-            <Progreso pct={(i.hechas / i.cantidad) * 100} color={i.hechas >= i.cantidad ? 'var(--verde)' : null} />
+            {tienePiezas(i)
+              ? <span className="set-cuenta" aria-label={`Avance de ${i.producto}`}><b>{avanceItem(i).hechas}</b>/{avanceItem(i).total} piezas</span>
+              : <div className="paso" aria-label={`Avance de ${i.producto}`}>
+                  <button onClick={() => onAvance(i.id, i.hechas - 1)} disabled={i.hechas <= 0} aria-label="Menos"><Icon n="menos" s={16} /></button>
+                  <span><b>{i.hechas}</b>/{i.cantidad}</span>
+                  <button onClick={() => onAvance(i.id, i.hechas + 1)} disabled={i.hechas >= i.cantidad} aria-label="Más"><Icon n="mas" s={16} /></button>
+                </div>}
+            <Progreso pct={avanceItem(i).total ? (avanceItem(i).hechas / avanceItem(i).total) * 100 : 0} color={avanceItem(i).hechas >= avanceItem(i).total ? 'var(--verde)' : null} />
+            {tienePiezas(i) && <Piezas i={i} placas={datos.placas} onAvancePieza={onAvancePieza} />}
             {placasDeItem(datos.placas, i.id).length > 0 && (
               <div className="it-placas">
                 {placasDeItem(datos.placas, i.id).map(({ placa, cantidad }) => (
@@ -89,21 +119,21 @@ export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onEdit
   )
 }
 
-const nuevoItem = () => ({ _k: Math.random(), producto: '', producto_id: null, cantidad: 1, personalizacion: '', precio_unitario: '', hechas: 0 })
+const nuevoItem = () => ({ _k: Math.random(), producto: '', producto_id: null, cantidad: 1, personalizacion: '', precio_unitario: '', hechas: 0, piezas: [] })
 const toForm = p => ({
   cliente: p?.cliente || '', telefono: p?.telefono || '', entrega: p?.entrega || '', estado: p?.estado || 'Pendiente',
   anticipo: p?.anticipo ?? '', pagado: p?.pagado ?? '', notas: p?.notas || '',
-  items: p?.items?.length ? p.items.map(i => ({ ...i, _k: i.id, personalizacion: i.personalizacion || '', precio_unitario: i.precio_unitario ?? '' })) : [nuevoItem()],
+  items: p?.items?.length ? p.items.map(i => ({ ...i, _k: i.id, personalizacion: i.personalizacion || '', precio_unitario: i.precio_unitario ?? '', piezas: aForm(i.piezas) })) : [nuevoItem()],
 })
 
 export function Formulario({ ped, datos, onGuardar, onCerrar }) {
   const [f, setF] = useState(() => toForm(ped))
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
-  const setItem = (k, campo, v) => setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, [campo]: v } : i)) })
+  const setItem = (k, campo, v) => setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, [campo]: v, ...(campo === 'cantidad' ? { piezas: i.piezas.map(z => (z._por ? { ...z, cantidad: z._por * Math.max(1, num(v, 1)) } : z)) } : {}) } : i)) })
   const elegir = (k, id) => {
     const p = datos.productos.find(x => x.id === id)
-    setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, producto_id: p ? p.id : null, producto: p ? p.nombre : i.producto, precio_unitario: p && p.precio != null ? p.precio : i.precio_unitario } : i)) })
+    setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, producto_id: p ? p.id : null, producto: p ? p.nombre : i.producto, precio_unitario: p && p.precio != null ? p.precio : i.precio_unitario, piezas: p?.piezas?.length && !i.piezas.some(z => z.id) ? desdePlantilla(p, i.cantidad) : i.piezas } : i)) })
   }
   const total = f.items.reduce((s, i) => s + num(i.cantidad) * num(i.precio_unitario), 0)
   const guardar = async e => {
@@ -113,7 +143,7 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
       anticipo: num(f.anticipo), pagado: num(f.pagado), notas: f.notas.trim() || null,
       items: f.items.filter(i => i.producto.trim()).map(i => ({
         ...(i.id ? { id: i.id } : {}), producto_id: i.producto_id, producto: i.producto.trim(), cantidad: Math.max(1, Math.round(num(i.cantidad, 1))),
-        personalizacion: i.personalizacion.trim() || null, precio_unitario: i.precio_unitario === '' ? null : +i.precio_unitario, hechas: Math.min(i.hechas || 0, Math.max(1, Math.round(num(i.cantidad, 1)))),
+        personalizacion: i.personalizacion.trim() || null, precio_unitario: i.precio_unitario === '' ? null : +i.precio_unitario, hechas: Math.min(i.hechas || 0, Math.max(1, Math.round(num(i.cantidad, 1)))), piezas: aApi(i.piezas),
       })),
     })
     setBusy(false)
@@ -144,6 +174,9 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
               <input className="pr" type="number" min="0" step="any" inputMode="decimal" placeholder="Precio c/u" value={i.precio_unitario} onChange={e => setItem(i._k, 'precio_unitario', e.target.value)} aria-label="Precio unitario" />
               <input className="pers" placeholder="Personalización (nombres…)" value={i.personalizacion} onChange={e => setItem(i._k, 'personalizacion', e.target.value)} aria-label="Personalización" />
               <button type="button" className="icono" onClick={() => setF({ ...f, items: f.items.filter(x => x._k !== i._k) })} aria-label="Quitar renglón"><Icon n="basura" s={18} /></button>
+              {i.piezas.length > 0
+                ? <div className="reng-piezas"><span className="foto-t">Piezas de este renglón ({i.piezas.reduce((s, z) => s + num(z.cantidad, 1), 0)})</span><PiezasEditor lista={i.piezas} onChange={l => setItem(i._k, 'piezas', l)} /></div>
+                : <button type="button" className="btn dividir" onClick={() => setItem(i._k, 'piezas', [piezaNueva()])}><Icon n="mas" s={16} />Dividir en piezas</button>}
             </div>
             </div>
           ))}
