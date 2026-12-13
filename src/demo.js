@@ -192,6 +192,7 @@ export function crearDemo() {
     },
     estadoCotizacion: async (_, id, e) => { const x = d.cotizaciones.find(c => c.id === id); if (!x) return demora({ error: 'cotizacion' }); x.estado = e; return demora({ ok: true }) },
     borrarCotizacion: async (_, id) => { d.cotizaciones = d.cotizaciones.filter(c => c.id !== id); return demora({ ok: true }) },
+    condonar: async (_, id, m) => { ped_(id).condonado = Math.max(m, 0); return demora({ ok: true }) },
     pago: async (_, id, pagado) => { ped_(id).pagado = Math.max(pagado, 0); return demora({ ok: true }) },
     guardarAjustes: async (_, a) => { d.ajustes = { ...d.ajustes, ...a }; return demora({ ok: true }) },
   }

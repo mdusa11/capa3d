@@ -548,3 +548,4 @@ button.slot:hover { border-color: var(--borde); }
 .enlace-bot .btn { flex: 1 1 auto; text-decoration: none; }
 .form label.chk { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
 .form label.chk input { flex: none; }
+.link { background: none; border: 0; padding: 0 0 0 6px; color: var(--naranja); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }

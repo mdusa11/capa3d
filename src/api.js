@@ -64,6 +64,7 @@ export const api = DEMO
       borrarRollo: (c, id) => rpc('capa3d_borrar_rollo', { p_clave: c, p_id: id }),
       ajustarRollo: (c, id, modo, g) => rpc('capa3d_ajustar_rollo', { p_clave: c, p_id: id, p_modo: modo, p_gramos: g }),
       rolloNuevo: (c, id) => rpc('capa3d_rollo_nuevo', { p_clave: c, p_id: id }),
+      condonar: (c, id, m) => rpc('capa3d_condonar', { p_clave: c, p_id: id, p_monto: m }),
       pago: (c, id, pagado) => rpc('capa3d_pago', { p_clave: c, p_id: id, p_pagado: pagado }),
       guardarAjustes: (c, a) => rpc('capa3d_guardar_ajustes', { p_clave: c, p_ajustes: a }),
     }

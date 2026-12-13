@@ -12,7 +12,7 @@ function Pagado({ ped, onPago }) {
     : <button className="pago-monto" onClick={() => { setV(String(num(ped.pagado))); setEd(true) }} title="Toca para editar">{mxn(ped.pagado)}<Icon n="editar" s={14} /></button>
 }
 
-function Pago({ ped, onPago, foco }) {
+function Pago({ ped, onPago, onCondonar, foco }) {
   const ep = estadoPago(ped), [abono, setAbono] = useState('')
   const ref = useRef(null)
   useEffect(() => { foco === 'pago' && ref.current?.scrollIntoView({ block: 'center' }) }, [foco])
@@ -21,12 +21,14 @@ function Pago({ ped, onPago, foco }) {
     <section className="pago" ref={ref} aria-label="Pago">
       <div className="pago-cab">
         <span className={`chip-pago pg-${ep.tipo}`}>{ep.texto}</span>
-        {ep.tipo === 'debe' && <button className="btn primario" onClick={() => onPago(ped.id, ep.tot)}><Icon n="check" s={18} />Ya pagó todo</button>}
+        {ep.tipo === 'debe' && <button className="btn primario" onClick={() => onPago(ped.id, ep.neto)}><Icon n="check" s={18} />Ya pagó todo</button>}
+        {ep.tipo === 'debe' && onCondonar && <button className="btn" onClick={() => confirm(`¿Condonar los ${mxn(ep.deb)} que faltan? No contarán como ingreso.`) && onCondonar(ped.id, ep.cond + ep.deb)}>Condonar {mxn(ep.deb)}</button>}
       </div>
       <dl className="pago-num">
         <div><dt>Total</dt><dd>{mxn(ep.tot)}</dd></div>
         <div><dt>Anticipo</dt><dd>{mxn(ped.anticipo)}</dd></div>
         <div><dt>Pagado</dt><dd><Pagado key={ped.pagado} ped={ped} onPago={onPago} /></dd></div>
+        {ep.cond > 0 && <div><dt>Condonado</dt><dd>{mxn(ep.cond)} {onCondonar && <button className="link" onClick={() => onCondonar(ped.id, 0)}>Quitar</button>}</dd></div>}
         <div><dt>Por cobrar</dt><dd className={ep.deb ? 'deb' : 'ok'}>{mxn(ep.deb)}</dd></div>
       </dl>
       {ep.tipo !== 'sin' && (
@@ -65,7 +67,7 @@ function Piezas({ i, placas, onAvancePieza }) {
   )
 }
 
-export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvancePieza, onEditar, onBorrar, onPago }) {
+export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvancePieza, onEditar, onBorrar, onPago, onCondonar }) {
   const av = avance(ped), tot = totalPedido(ped), cost = costoPedido(ped, datos.productos, datos.ajustes)
   return (
     <Modal titulo={ped.cliente} onClose={onCerrar} ancho={620}>
@@ -107,7 +109,7 @@ export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvan
         ))}
         {!ped.items.length && <li className="sub">Sin renglones.</li>}
       </ul>
-      <Pago ped={ped} onPago={onPago} foco={foco} />
+      <Pago ped={ped} onPago={onPago} onCondonar={onCondonar} foco={foco} />
       {cost > 0 && <p className="calculo"><span>Costo est. <b>{mxn(cost)}</b></span><span>Ganancia est. <b>{mxn(tot - cost)}</b></span></p>}
       {ped.notas && <p className="notas">{ped.notas}</p>}
       <div className="form-pie">

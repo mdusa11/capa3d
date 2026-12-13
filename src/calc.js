@@ -13,6 +13,7 @@ export const gananciaProducto = (p, aj) => (p.precio == null ? null : num(p.prec
 export const margen = (p, aj) => (p.precio ? (gananciaProducto(p, aj) / p.precio) * 100 : null)
 
 export const totalPedido = ped => ped.items.reduce((s, i) => s + i.cantidad * num(i.precio_unitario), 0)
+export const netoPedido = ped => Math.max(totalPedido(ped) - num(ped.condonado), 0)
 export const costoPedido = (ped, prods, aj) =>
   ped.items.reduce((s, i) => {
     const p = prods.find(x => x.id === i.producto_id)
@@ -56,7 +57,7 @@ export function resumen(datos) {
   let ingresos = 0, costos = 0, cobrado = 0, pendientes = 0
   const meses = {}, prods = {}
   for (const p of act) {
-    const t = totalPedido(p), c = costoPedido(p, productos, ajustes)
+    const tb = totalPedido(p), t = netoPedido(p), f = tb ? t / tb : 1, c = costoPedido(p, productos, ajustes)
     ingresos += t; costos += c; cobrado += Math.min(num(p.pagado), t || num(p.pagado))
     if (p.estado !== 'Entregado') pendientes += p.items.reduce((s, i) => s + i.cantidad - i.hechas, 0)
     const m = (meses[mesDe(p)] ||= { ingresos: 0, costos: 0 })
@@ -66,11 +67,11 @@ export function resumen(datos) {
       const pr = productos.find(x => x.id === i.producto_id)
       const r = (prods[k] ||= { nombre: pr?.nombre || i.producto, unidades: 0, ingresos: 0, costos: 0 })
       r.unidades += i.cantidad
-      r.ingresos += i.cantidad * num(i.precio_unitario)
+      r.ingresos += i.cantidad * num(i.precio_unitario) * f
       r.costos += pr ? i.cantidad * costoProducto(pr, ajustes) : 0
     }
   }
-  const porCobrar = act.reduce((s, p) => s + Math.max(totalPedido(p) - num(p.pagado), 0), 0)
+  const porCobrar = act.reduce((s, p) => s + Math.max(netoPedido(p) - num(p.pagado), 0), 0)
   const listaProds = Object.values(prods).map(r => ({ ...r, ganancia: r.ingresos - r.costos }))
   const claves = Object.keys(meses).sort()
   return {
@@ -169,9 +170,9 @@ export function avisosFilamento(datos) {
 
 // Estado de pago de un pedido: Pagado / Debe $X / Sin precio.
 export const estadoPago = ped => {
-  const tot = totalPedido(ped), deb = Math.max(tot - num(ped.pagado), 0)
-  if (!tot) return { tipo: 'sin', texto: 'Sin precio', deb: 0, tot }
-  return deb > 0 ? { tipo: 'debe', texto: `Debe ${mxn(deb)}`, deb, tot } : { tipo: 'pagado', texto: 'Pagado', deb: 0, tot }
+  const tot = totalPedido(ped), cond = num(ped.condonado), neto = Math.max(tot - cond, 0), deb = Math.max(neto - num(ped.pagado), 0)
+  if (!tot) return { tipo: 'sin', texto: 'Sin precio', deb: 0, tot, cond, neto }
+  return deb > 0 ? { tipo: 'debe', texto: `Debe ${mxn(deb)}`, deb, tot, cond, neto } : { tipo: 'pagado', texto: cond ? 'Saldado' : 'Pagado', deb: 0, tot, cond, neto }
 }
 
 // Cotizador

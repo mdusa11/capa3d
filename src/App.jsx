@@ -57,15 +57,16 @@ export default function App() {
   }
   const estado = (id, e) => {
     const p = datos.pedidos.find(x => x.id === id), ep = p && estadoPago(p)
-    if (e === 'Entregado' && p.estado !== 'Entregado' && ep.deb > 0) setPregunta({ id, ped: p, deb: ep.deb, tot: ep.tot })
+    if (e === 'Entregado' && p.estado !== 'Entregado' && ep.deb > 0) setPregunta({ id, ped: p, deb: ep.deb, tot: ep.tot, neto: ep.neto })
     else mover(id, e)
   }
   const responder = async pago => {
     const q = pregunta; setPregunta(null)
-    if (pago) await op(() => api.pago(clave, q.id, q.tot), 'Marcado como pagado')
+    if (pago) await op(() => api.pago(clave, q.id, q.neto ?? q.tot), 'Marcado como pagado')
     mover(q.id, 'Entregado')
   }
   const pagar = (id, monto) => op(() => api.pago(clave, id, monto), 'Pago registrado')
+  const condonar = (id, m) => op(() => api.condonar(clave, id, m), m ? 'Deuda condonada' : 'Condonación quitada')
   const abrir = (id, f = null) => { setFoco(f); setDetalle(id) }
   const avance = (itemId, h) => {
     setDatos(d => ({ ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => (i.id === itemId ? { ...i, hechas: Math.max(0, Math.min(h, i.cantidad)) } : i)) })) }))
@@ -131,7 +132,7 @@ export default function App() {
       </main>
       <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
       <AnimatePresence>
-        {ped && !form && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)}
+        {ped && !form && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCondonar={condonar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)}
           onBorrar={async p => { if (confirm(`¿Borrar el pedido de «${p.cliente}»? No se puede deshacer.`)) { setDetalle(null); await op(() => api.borrarPedido(clave, p.id), 'Pedido borrado') } }} />}
         {form && <Formulario key="form" ped={form.id ? form : null} datos={datos} onCerrar={() => setForm(null)}
           onGuardar={async p => { if (await op(() => api.guardarPedido(clave, p), 'Pedido guardado')) setForm(null) }} />}
