@@ -22,6 +22,14 @@ const MSG = {
   cotizacion: 'La cotización ya no existe',
   renglones: 'Faltan los renglones de la cotización',
   piezas: 'Ese renglón se avanza por piezas',
+  monto: 'Revisa el monto',
+  forma: 'Forma de pago no válida',
+  pago: 'El pago ya no existe',
+  concepto: 'Falta el concepto',
+  categoria: 'Categoría no válida',
+  foto: 'La foto no sirve o es muy pesada',
+  galeria_llena: 'Ya hay 24 fotos públicas. Oculta o borra alguna.',
+  galeria_pedido: 'Un pedido admite hasta 4 fotos',
 }
 
 async function rpc(fn, args) {
@@ -66,5 +74,14 @@ export const api = DEMO
       rolloNuevo: (c, id) => rpc('capa3d_rollo_nuevo', { p_clave: c, p_id: id }),
       condonar: (c, id, m) => rpc('capa3d_condonar', { p_clave: c, p_id: id, p_monto: m }),
       pago: (c, id, pagado) => rpc('capa3d_pago', { p_clave: c, p_id: id, p_pagado: pagado }),
+      registrarPago: (c, id, monto, forma, nota) => rpc('capa3d_registrar_pago', { p_clave: c, p_pedido: id, p_monto: monto, p_forma: forma, p_nota: nota || null }),
+      borrarPago: (c, id) => rpc('capa3d_borrar_pago', { p_clave: c, p_id: id }),
+      guardarGasto: (c, g) => rpc('capa3d_guardar_gasto', { p_clave: c, p_gasto: g }),
+      borrarGasto: (c, id) => rpc('capa3d_borrar_gasto', { p_clave: c, p_id: id }),
+      guardarCliente: (c, x) => rpc('capa3d_guardar_cliente', { p_clave: c, p_cliente: x }),
+      borrarCliente: (c, id) => rpc('capa3d_borrar_cliente', { p_clave: c, p_id: id }),
+      galeria: async c => (await rpc('capa3d_galeria', { p_clave: c })).fotos,
+      guardarGaleria: (c, f) => rpc('capa3d_guardar_galeria', { p_clave: c, p_foto: f }),
+      borrarGaleria: (c, id) => rpc('capa3d_borrar_galeria', { p_clave: c, p_id: id }),
       guardarAjustes: (c, a) => rpc('capa3d_guardar_ajustes', { p_clave: c, p_ajustes: a }),
     }

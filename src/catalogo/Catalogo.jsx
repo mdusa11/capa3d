@@ -25,7 +25,7 @@ const Marca = ({ s = 32 }) => (
   </svg>
 )
 const Ico = ({ d, s = 20 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-const D = { x: 'M6 6l12 12M18 6L6 18', buscar: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5', bolsa: 'M5 8h14l-1 12H6zM9 8a3 3 0 016 0', mas: 'M12 5v14M5 12h14', menos: 'M5 12h14', caja: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5', wa: 'M4 20l1.3-4.2A8 8 0 1112 20a8 8 0 01-3.8-1zM9 9c0 3 3 6 6 6l1-2-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z' }
+const D = { x: 'M6 6l12 12M18 6L6 18', buscar: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5', bolsa: 'M5 8h14l-1 12H6zM9 8a3 3 0 016 0', mas: 'M12 5v14M5 12h14', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', menos: 'M5 12h14', caja: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5', wa: 'M4 20l1.3-4.2A8 8 0 1112 20a8 8 0 01-3.8-1zM9 9c0 3 3 6 6 6l1-2-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z' }
 
 const precioTxt = p => (p.precio != null ? `Desde ${mxn(p.precio)}` : 'Pregunta precio')
 const Foto = ({ p, cls }) => (p.foto ? <img className={cls} src={p.foto} alt={p.nombre} loading="lazy" /> : <span className={`${cls} sin`} aria-hidden="true"><Ico d={D.caja} s={40} /></span>)
@@ -78,6 +78,37 @@ function Ampliada({ p, wa, onCerrar, onAgregar }) {
         </div>
       </div>
     </Hoja>
+  )
+}
+
+// Trabajos entregados: cuadrícula de fotos y visor con flechas (teclado y botones).
+function Galeria({ fotos }) {
+  const [i, setI] = useState(null)
+  const ir = d => setI(x => (x + d + fotos.length) % fotos.length)
+  useEffect(() => {
+    if (i == null) return
+    const f = e => { if (e.key === 'ArrowLeft') ir(-1); if (e.key === 'ArrowRight') ir(1) }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [i === null]) // eslint-disable-line react-hooks/exhaustive-deps
+  const f = i != null ? fotos[i] : null
+  return (
+    <section className="galeria" aria-labelledby="gal-t">
+      <h2 id="gal-t">Trabajos entregados</h2>
+      <p className="gal-sub">Así quedaron algunos pedidos de nuestros clientes.</p>
+      <ul className="gal-grid">
+        {fotos.map((x, k) => <li key={x.id}><button onClick={() => setI(k)} aria-label={`Ver foto${x.descripcion ? `: ${x.descripcion}` : ` ${k + 1}`}`}><img src={x.foto} alt={x.descripcion || 'Trabajo entregado'} loading="lazy" /></button></li>)}
+      </ul>
+      {f && (
+        <Hoja titulo="Trabajos entregados" onCerrar={() => setI(null)} ancho={720}>
+          <figure className="lightbox">
+            <img src={f.foto} alt={f.descripcion || 'Trabajo entregado'} />
+            <figcaption>{f.descripcion || ' '}<small>{i + 1} de {fotos.length}</small></figcaption>
+            {fotos.length > 1 && <><button className="lb-fl izq" onClick={() => ir(-1)} aria-label="Anterior"><Ico d={D.izq} /></button><button className="lb-fl der" onClick={() => ir(1)} aria-label="Siguiente"><Ico d={D.der} /></button></>}
+          </figure>
+        </Hoja>
+      )}
+    </section>
   )
 }
 
@@ -183,6 +214,7 @@ export default function Catalogo() {
               ))}
             </div>
           )}
+        {d.galeria?.length > 0 && <Galeria fotos={d.galeria} />}
         {!wa && d.instagram && <p className="contacto-ig">¿Te gustó algo? Escríbenos por Instagram: <a href={`https://instagram.com/${d.instagram}`} target="_blank" rel="noopener">@{d.instagram}</a></p>}
         <footer className="pie">{wa ? 'Pedidos y dudas por WhatsApp. Cada pieza se imprime y se personaliza al momento.' : ''}</footer>
       </main>

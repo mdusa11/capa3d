@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { MATERIALES, SLOTS, costoGramo, fmtG, gramosTotales, mxn, mxn2, nombreRollo, num, pctRollo, pesado, pocoRollo, umbralG, valorRollo } from './calc'
+import { MATERIALES, SLOTS, costoGramo, fmtG, hoyISO, gramosTotales, mxn, mxn2, nombreRollo, num, pctRollo, pesado, pocoRollo, umbralG, valorRollo } from './calc'
 import { Icon, Modal, Vacio, motion, AnimatePresence } from './ui'
+import { api } from './api'
+import { useSesion } from './ctx'
 
 export function Carrete({ r, bajo, s = 84 }) {
   const pct = pctRollo(r), C = 2 * Math.PI * 46
@@ -152,6 +154,9 @@ export default function Filamento({ datos, onGuardar, onBorrar, onAjustar, onNue
   const [acab, setAcab] = useState(false)
   const [ed, setEd] = useState(null)
   const [aj, setAj] = useState(null)
+  const [gasto, setGasto] = useState(null)
+  const { clave, op } = useSesion()
+  const ofrecerGasto = r => r.costo > 0 && setGasto({ concepto: `Rollo ${nombreRollo(r)}`, categoria: 'Filamento', monto: num(r.costo), fecha: hoyISO() })
   const rollos = datos.rollos || [], ajustes = datos.ajustes
   const activos = rollos.filter(r => r.activo), acabados = rollos.filter(r => !r.activo)
   const bajos = activos.filter(r => pocoRollo(r, ajustes))
@@ -160,7 +165,7 @@ export default function Filamento({ datos, onGuardar, onBorrar, onAjustar, onNue
   const grupos = [...new Set(visibles.map(r => r.material))].sort().map(m => [m, visibles.filter(r => r.material === m)])
   const valor = activos.reduce((s, r) => s + valorRollo(r), 0)
   const sinPesar = activos.filter(r => !pesado(r)).length
-  const tarjeta = r => <Tarjeta key={r.id} r={r} aj={ajustes} onEditar={setEd} onAjuste={(x, modo) => setAj({ r: x, modo })} onNuevo={x => onNuevo(x.id)} />
+  const tarjeta = r => <Tarjeta key={r.id} r={r} aj={ajustes} onEditar={setEd} onAjuste={(x, modo) => setAj({ r: x, modo })} onNuevo={async x => { if (await onNuevo(x.id)) ofrecerGasto(x) }} />
   return (
     <div>
       <div className="enc">
@@ -198,8 +203,17 @@ export default function Filamento({ datos, onGuardar, onBorrar, onAjustar, onNue
       )}
       <AnimatePresence>
         {ed && <FormRollo key={ed.id || 'nuevo'} r={ed.id ? ed : null} onCerrar={() => setEd(null)}
-          onGuardar={async r => { if (await onGuardar(r)) setEd(null) }}
+          onGuardar={async r => { if (await onGuardar(r)) { setEd(null); !ed.id && ofrecerGasto(r) } }}
           onBorrar={async r => { if (confirm(`¿Borrar el rollo «${nombreRollo(r)}»? Se quita también de las placas que lo usan.`)) { await onBorrar(r.id); setEd(null) } }} />}
+        {gasto && (
+          <Modal key="gasto" titulo="¿Registrar como gasto?" onClose={() => setGasto(null)} ancho={440}>
+            <p><b>{gasto.concepto}</b> costó {mxn(gasto.monto)}. ¿Lo anoto en Gastos como Filamento para que cuente en tu ganancia real?</p>
+            <div className="pregunta">
+              <button className="btn primario" onClick={async () => { const g = gasto; setGasto(null); await op(() => api.guardarGasto(clave, g), 'Gasto registrado') }}>Sí, registrar</button>
+              <button className="btn" onClick={() => setGasto(null)}>No</button>
+            </div>
+          </Modal>
+        )}
         {aj && <Ajuste key="aj" r={aj.r} modo={aj.modo} onCerrar={() => setAj(null)} onGuardar={async (id, modo, g) => { if (await onAjustar(id, modo, g)) setAj(null) }} />}
       </AnimatePresence>
     </div>

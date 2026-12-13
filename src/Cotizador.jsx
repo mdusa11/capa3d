@@ -10,10 +10,10 @@ const limpiar = r => ({ ...r, _k: undefined, piezas: (r.piezas || []).map(z => (
 const aRenglon = r => ({ ...nuevoRenglonCot(), ...r, _k: Math.random(), piezas: (r.piezas || []).map(z => ({ ...z, _k: Math.random() })) })
 
 // Pedido a partir de una cotización: precios con el descuento aplicado y piezas copiadas (plantilla del producto o las capturadas).
-export function pedidoDesdeCot({ cliente, telefono, renglones, cfg }, datos) {
+export function pedidoDesdeCot({ cliente, cliente_id, telefono, renglones, cfg }, datos) {
   const c = calcCot(renglones, cfg, datos.ajustes, datos.rollos), e = entregaEstimada(datos, c.horas)
   return {
-    cliente: cliente.trim() || 'Sin nombre', telefono: telefono.trim() || null, entrega: c.horas > 0 ? iso(new Date(e.fin)) : null, estado: 'Pendiente',
+    cliente: cliente.trim() || 'Sin nombre', cliente_id: cliente_id || null, telefono: telefono.trim() || null, entrega: c.horas > 0 ? iso(new Date(e.fin)) : null, estado: 'Pendiente',
     anticipo: c.anticipo, pagado: 0, notas: 'Creado desde una cotización.',
     items: renglones.map((r, i) => {
       const prod = datos.productos.find(p => p.id === r.producto_id), n = c.lineas[i].c
@@ -143,6 +143,7 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
   const [tab, setTab] = useState('nueva')
   const [cliente, setCliente] = useState('')
   const [telefono, setTelefono] = useState('')
+  const [clienteId, setClienteId] = useState(null)
   const [renglones, setRenglones] = useState(() => [nuevoRenglonCot()])
   const [cfg, setCfg] = useState(() => cfgInicial(aj))
   const [editId, setEditId] = useState(null)
@@ -161,14 +162,14 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
   }
   const whatsapp = (t, tel) => window.open(`https://wa.me/${telWhatsApp(tel)}?text=${encodeURIComponent(t)}`, '_blank', 'noopener')
   const payload = () => ({
-    ...(editId ? { id: editId } : {}), cliente: cliente.trim(), telefono: telefono.trim() || null, total: Math.round(c.total * 100) / 100,
+    ...(editId ? { id: editId } : {}), cliente: cliente.trim(), cliente_id: clienteId, telefono: telefono.trim() || null, total: Math.round(c.total * 100) / 100,
     config: { descuento: num(cfg.descuento), margen: num(cfg.margen), redondeo: num(cfg.redondeo), anticipo_pct: num(cfg.anticipo_pct) },
     renglones: renglones.filter(r => r.nombre.trim() || r.producto_id).map(limpiar).map((r, i) => ({ ...r, precio_unitario: c.lineas[i]?.precioU, costo_unitario: Math.round((c.lineas[i]?.costoU || 0) * 100) / 100 })),
   })
   const guardar = async () => { setBusy(true); const id = await onGuardar(payload()); if (id) setEditId(id); setBusy(false) }
-  const limpiarTodo = () => { setCliente(''); setTelefono(''); setRenglones([nuevoRenglonCot()]); setCfg(cfgInicial(aj)); setEditId(null) }
+  const limpiarTodo = () => { setCliente(''); setClienteId(null); setTelefono(''); setRenglones([nuevoRenglonCot()]); setCfg(cfgInicial(aj)); setEditId(null) }
   const abrir = q => {
-    setCliente(q.cliente === 'Sin nombre' ? '' : q.cliente); setTelefono(q.telefono || ''); setRenglones(q.renglones.length ? q.renglones.map(aRenglon) : [nuevoRenglonCot()])
+    setCliente(q.cliente === 'Sin nombre' ? '' : q.cliente); setClienteId(q.cliente_id || null); setTelefono(q.telefono || ''); setRenglones(q.renglones.length ? q.renglones.map(aRenglon) : [nuevoRenglonCot()])
     setCfg({ ...cfgInicial(aj), ...Object.fromEntries(Object.entries(q.config || {}).map(([k, v]) => [k, String(v)])), descuento: q.config?.descuento ? String(q.config.descuento) : '' })
     setEditId(q.id); setTab('nueva'); scrollTo({ top: 0 })
   }
@@ -179,7 +180,7 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
   const textoDe = q => { const { rs, cl } = desdeGuardada(q); return textoWhatsApp({ cliente: q.cliente === 'Sin nombre' ? '' : q.cliente, renglones: rs, c: cl, entrega: entregaEstimada(datos, cl.horas).fin, horas: cl.horas }) }
   const convertir = async q => {
     const d = q ? desdeGuardada(q) : null
-    const ped = pedidoDesdeCot(q ? { cliente: q.cliente === 'Sin nombre' ? '' : q.cliente, telefono: q.telefono || '', renglones: d.rs, cfg: d.cf } : { cliente, telefono, renglones: renglones.filter(r => r.nombre.trim() || r.producto_id), cfg }, datos)
+    const ped = pedidoDesdeCot(q ? { cliente: q.cliente === 'Sin nombre' ? '' : q.cliente, cliente_id: q.cliente_id, telefono: q.telefono || '', renglones: d.rs, cfg: d.cf } : { cliente, cliente_id: clienteId, telefono, renglones: renglones.filter(r => r.nombre.trim() || r.producto_id), cfg }, datos)
     if (!ped.items.length) return
     let id = q?.id
     if (!q) { setBusy(true); id = await onGuardar(payload()); setBusy(false); if (!id) return }
@@ -209,7 +210,7 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
             )}
             <section className="panel form">
               <div className="dos">
-                <label>Cliente (opcional)<input maxLength={120} value={cliente} onChange={ev => setCliente(ev.target.value)} placeholder="Para el saludo y el guardado" /></label>
+                <label>Cliente (opcional)<input maxLength={120} list="clientes-lista" value={cliente} onChange={ev => { const v = ev.target.value, m = (datos.clientes || []).find(x => x.nombre.toLowerCase() === v.trim().toLowerCase()); setCliente(v); setClienteId(m?.id || null); if (m?.telefono && !telefono) setTelefono(m.telefono) }} placeholder="Para el saludo y el guardado" /><datalist id="clientes-lista">{(datos.clientes || []).map(x => <option key={x.id} value={x.nombre} />)}</datalist>{clienteId && <small>Cliente guardado</small>}</label>
                 <label>WhatsApp (opcional)<input type="tel" inputMode="tel" maxLength={40} value={telefono} onChange={ev => setTelefono(ev.target.value)} placeholder="33 1234 5678" /></label>
               </div>
             </section>

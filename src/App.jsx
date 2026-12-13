@@ -13,12 +13,15 @@ import Finanzas from './Finanzas'
 import Filamento from './Filamento'
 import Cotizador from './Cotizador'
 import Ajustes from './Ajustes'
+import Clientes from './Clientes'
+import { Sesion } from './ctx'
 import { Detalle, Formulario } from './Pedido'
 
 const NAV = [['hoy', 'Hoy'], ['tablero', 'Tablero'], ['cola', 'Cola'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
 const ENT = ['entregas', 'Entregas']
 const AJ = ['ajustes', 'Ajustes']
 const COT = ['cotizar', 'Cotizar']
+const CLI = ['clientes', 'Clientes']
 const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
 
@@ -73,7 +76,7 @@ export default function App() {
   }
   const responder = async pago => {
     const q = pregunta; setPregunta(null)
-    if (pago) { const ok = await op(() => api.pago(clave, q.id, q.neto ?? q.tot), 'Marcado como pagado'); ok && confeti() }
+    if (pago) { const ok = await op(() => api.registrarPago(clave, q.id, q.deb, 'Efectivo', null), 'Marcado como pagado'); ok && confeti() }
     mover(q.id, 'Entregado')
   }
   const pagar = async (id, monto) => {
@@ -119,17 +122,19 @@ export default function App() {
   }
 
   if (!clave) return <Login onEntrar={entrar} />
+  const sesion = { clave, op, aviso: setAviso, recargar: () => cargar(clave) }
   const ped = datos && detalle ? datos.pedidos.find(p => p.id === detalle) : null
 
   return (
     <MotionConfig reducedMotion="user">
+    <Sesion.Provider value={sesion}>
     <div className="app">
       <aside className="lateral">
         <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
-        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3), AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
+        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3), CLI, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
         <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
       </aside>
-      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} /></button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
+      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'clientes' ? ' on' : ''}`} onClick={() => setVista('clientes')} aria-label="Clientes" aria-current={vista === 'clientes' ? 'page' : undefined}><Icon n="clientes" s={22} /></button><button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} /></button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
       <main className="contenido">
         {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
         {!datos ? <Esqueleto /> : (
@@ -145,6 +150,7 @@ export default function App() {
             {vista === 'finanzas' && <Finanzas datos={datos} onNuevo={() => setForm({})} />}
             {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
               onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
+            {vista === 'clientes' && <Clientes datos={datos} onAbrir={abrir} />}
             {vista === 'ajustes' && <Ajustes datos={datos} onAviso={setAviso} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')} />}
           </motion.div>
         )}
@@ -170,6 +176,7 @@ export default function App() {
       </AnimatePresence>
       <AnimatePresence>{aviso && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status">{aviso}</motion.div>}</AnimatePresence>
     </div>
+    </Sesion.Provider>
     </MotionConfig>
   )
 }

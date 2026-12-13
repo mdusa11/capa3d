@@ -26,24 +26,55 @@ export function crearDemo() {
     return { id: uid(), piezas, producto_id: p?.id || null, producto: p?.nombre || n, cantidad: cant, personalizacion: pers || null, precio_unitario: p?.precio ?? null, hechas }
   }
   const ped = (cliente, entrega, estado, items, pagado = 0, anticipo = 0, notas = null, telefono = null) =>
-    ({ id: uid(), cliente, telefono, entrega, estado, anticipo, pagado, notas, creado: new Date().toISOString(), items })
+    ({ id: uid(), cliente, telefono, entrega, estado, anticipo, pagado, notas, creado: new Date(entrega ? Math.min(Date.now(), new Date(entrega.replace(/-/g, '/')).getTime() - 6 * 864e5) : Date.now()).toISOString(), items })
   const d = {
     ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150, margen_obj: 60, redondeo: 5, anticipo_pct: 50, catalogo_activo: true, whatsapp_negocio: '', catalogo_titulo: 'Catálogo Capa 3D', catalogo_intro: 'Impresión 3D personalizada. Elige, ponle tu nombre y te lo hacemos.', instagram: '' },
     productos,
     pedidos: [
-      ped('Pedido 1', dia(-1), 'Imprimiendo', [I('Reno', 3, 3), I('Jengibre', 3, 3), I('Santa', 3, 2), I('Muñeco', 3, 3), I('Oso', 3, 1)], 600, 300, 'Demo: todas las piezas casi listas', '33 1234 5678'),
-      ped('Pedido 2', dia(-3), 'Listo', [I('Reno', 5, 5), I('Muñeco', 5, 5)], 1150, 500),
-      ped('Pedido 3', dia(-1), 'Entregado', [I('Reno', 3, 3), I('Oso', 4, 4), I('Esfera', 7, 7, 'Ana, Beto, Caro, Diego, Eli, Fer, Gabo')], 1500, 0),
-      ped('Pedido 4', dia(0), 'Imprimiendo', [I('Esfera', 7, 4, 'Hugo, Iris, Juan, Kari, Leo, Mau, Nora'), I('Oso', 2, 0, 'Ana, Beto'), I('Santa', 2, 0, 'Caro, Diego'), I('Muñeco', 1, 0, 'Eli')], 0, 400),
-      ped('Pedido 5', dia(1), 'Pendiente', [I('Santa', 1, 0), I('Reno', 1, 0)], 0, 0),
-      ped('Pedido 6', dia(4), 'Imprimiendo', [I('Grinch', 4, 4, 'Fer, Gabo, Hugo, Iris')], 300, 300),
+      ped('Pedido 1 - Valeria', dia(-1), 'Imprimiendo', [I('Reno', 3, 3), I('Jengibre', 3, 3), I('Santa', 3, 2), I('Muñeco', 3, 3), I('Oso', 3, 1)], 600, 300, 'Demo: todas las piezas casi listas', '33 1234 5678'),
+      ped('Pedido 2 - Marco y Lety', dia(-3), 'Listo', [I('Reno', 5, 5), I('Muñeco', 5, 5)], 1150, 500),
+      ped('Pedido 3 - Tienda La Cumbre', dia(-1), 'Entregado', [I('Reno', 3, 3), I('Oso', 4, 4), I('Esfera', 7, 7, 'Ana, Beto, Caro, Diego, Eli, Fer, Gabo')], 1500, 0),
+      ped('Pedido 4 - Colegio Arcoíris', dia(0), 'Imprimiendo', [I('Esfera', 7, 4, 'Hugo, Iris, Juan, Kari, Leo, Mau, Nora'), I('Oso', 2, 0, 'Ana, Beto'), I('Santa', 2, 0, 'Caro, Diego'), I('Muñeco', 1, 0, 'Eli')], 0, 400),
+      ped('Pedido 5 - Sofi', dia(1), 'Pendiente', [I('Santa', 1, 0), I('Reno', 1, 0)], 0, 0),
+      ped('Pedido 6 - Valeria', dia(4), 'Imprimiendo', [I('Grinch', 4, 4, 'Fer, Gabo, Hugo, Iris')], 300, 300),
       ped('Pedido 7 (personal)', null, 'Listo', [I('Stand', 1, 1)], 0, 0),
       ped('Pedido 8 (personal)', dia(12), 'Pendiente', [I('Set Grinch', 1, 0, null, [1, 1, 1, 1, 0, 0, 0])], 0, 0),
-      ped('Pedido 9', dia(-34), 'Entregado', [I('Reno', 4, 4), I('Jengibre', 4, 4)], 880, 0),
-      ped('Pedido 10', dia(-60), 'Entregado', [I('Oso', 6, 6), I('Esfera', 6, 6)], 1350, 0),
-      ped('Pedido 11', dia(6), 'Cancelado', [I('Santa', 2, 0)], 0, 0),
+      ped('Pedido 9 - Pastelería Canela', dia(-34), 'Entregado', [I('Reno', 4, 4), I('Jengibre', 4, 4)], 880, 0),
+      ped('Pedido 10 - Nora', dia(-60), 'Entregado', [I('Oso', 6, 6), I('Esfera', 6, 6)], 1350, 0),
+      ped('Pedido 11 - Sofi', dia(6), 'Cancelado', [I('Santa', 2, 0)], 0, 0),
+      ped('Pedido 12 - Tienda La Cumbre', dia(-95), 'Entregado', [I('Reno', 5, 5), I('Santa', 5, 5)], 1300, 0),
+      ped('Pedido 13 - Colegio Arcoíris', dia(-125), 'Entregado', [I('Oso', 4, 4), I('Esfera', 10, 10, 'Nombres del grupo 3.º B')], 1470, 0),
     ],
   }
+  const CLI = (nombre, telefono, notas = null, dias = 200) => ({ id: uid(), nombre, telefono, notas, creado: new Date(Date.now() - dias * 864e5).toISOString() })
+  d.clientes = [
+    CLI('Valeria', '33 5555 0111', 'Prefiere colores pastel. Le gusta que le avisen por WhatsApp.'), CLI('Marco y Lety', '33 5555 0122'), CLI('Tienda La Cumbre', '33 5555 0133', 'Compra por docena para la tienda. Factura no.'),
+    CLI('Colegio Arcoíris', '33 5555 0144', 'Pedidos grandes con nombres de grupo.'), CLI('Sofi', '33 5555 0155'), CLI('Pastelería Canela', null), CLI('Nora', '33 5555 0166'), CLI('Hugo', '33 5555 0177', null, 30),
+  ]
+  d.pedidos.forEach((p, k) => {
+    const m = /^Pedido \d+ - (.+)$/.exec(p.cliente)
+    p.cliente_id = m ? d.clientes.find(c => c.nombre === m[1])?.id || null : null
+    p.token_seguimiento = `demo-${k + 1}`
+    p.condonado = 0
+  })
+  const hace = n => new Date(Date.now() - n * 864e5 - 36e5).toISOString()
+  const pg = (n, lista) => lista.map(([dias, monto, forma = 'Efectivo', nota = null]) => ({ id: uid(), pedido_id: d.pedidos[n - 1].id, monto, fecha: hace(dias), forma, nota }))
+  d.pagos = [
+    ...pg(1, [[8, 300, 'Transferencia', 'Anticipo'], [2, 300]]), ...pg(2, [[9, 500, 'Transferencia', 'Anticipo'], [3, 650]]), ...pg(3, [[1, 1500, 'Tarjeta']]),
+    ...pg(6, [[3, 300, 'Transferencia', 'Anticipo']]), ...pg(9, [[40, 400, 'Efectivo', 'Anticipo'], [34, 480]]), ...pg(10, [[62, 1350, 'Transferencia']]),
+    ...pg(12, [[96, 1300]]), ...pg(13, [[128, 700, 'Transferencia', 'Anticipo'], [125, 770]]),
+  ]
+  const G = (dias, concepto, categoria, monto, nota = null) => ({ id: uid(), fecha: iso(new Date(Date.now() - dias * 864e5)), concepto, categoria, monto, nota, creado: hace(dias) })
+  d.gastos = [
+    G(3, 'PLA rojo eSun 1 kg', 'Filamento', 380), G(9, 'Boquilla 0.4 mm y repuesto', 'Refacciones', 185), G(20, 'PLA blanco Bambu Lab', 'Filamento', 350), G(26, 'Anuncio en Instagram', 'Publicidad', 250),
+    G(30, 'Recibo de luz (parte de la impresora)', 'Luz', 320), G(33, 'Envío a Guadalajara', 'Envíos', 140), G(45, 'Lijas, pegamento y pinzas', 'Herramientas', 95), G(62, 'Recibo de luz (parte de la impresora)', 'Luz', 290),
+    G(70, 'PETG azul Overture', 'Filamento', 450), G(95, 'PLA café y negro', 'Filamento', 730, 'Dos rollos'), G(100, 'Envíos de noviembre', 'Envíos', 110), G(128, 'Cama PEI de repuesto', 'Refacciones', 420),
+  ]
+  const FG = (bg, c1, c2) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><rect x="18" y="62" width="84" height="40" rx="10" fill="${c1}"/><rect x="30" y="34" width="60" height="38" rx="12" fill="${c2}"/><circle cx="60" cy="24" r="8" fill="#fff"/></svg>`)
+  d.galeria = [
+    ['Renos con nombre para la tienda', 12, '#F1E4D0', '#8A5A3C', '#DC5620'], ['Santa y muñeco de nieve', 3, '#F6DEDA', '#C0392B', '#F3D2B8'], ['Osos para fin de curso', 13, '#EBDDCB', '#B98B63', '#1F6B5B'],
+    ['Esferas con nombre', 3, '#DCE9EF', '#3F5A8C', '#FFFFFF'], ['Set Grinch de mesa', null, '#E4EFE7', '#2E8B57', '#C0392B'], ['Llaveros del mostrador', null, '#EEF3F6', '#1F6B5B', '#DC5620'], ['Prueba de color (no pública)', 10, '#F0F0F0', '#9A9CA3', '#6C6E75'],
+  ].map(([descripcion, n, bg, c1, c2], k) => ({ id: uid(), pedido_id: n ? d.pedidos[n - 1].id : null, foto_data: FG(bg, c1, c2), descripcion, publico: k !== 6, orden: 0, creado: hace(k) }))
   const it = (n, o) => d.pedidos[n - 1].items[o - 1].id
   const R = (material, color, hex, restante_g, costo, slot, extra = {}) => ({ id: uid(), material, color, hex, marca: null, peso_g: 1000, restante_g, costo, slot, notas: null, activo: true, ...extra })
   const rollos = [
@@ -99,6 +130,17 @@ export function crearDemo() {
   const devolver = pl => (pl.filamentos || []).forEach(f => { const r = rollo_(f.rollo_id); r && r.restante_g != null && (r.restante_g += f.aplicado); f.aplicado = 0 })
   const descontar = pl => (pl.filamentos || []).forEach(f => { const r = rollo_(f.rollo_id); if (r && r.restante_g != null) { f.aplicado = Math.min(f.gramos, r.restante_g); r.restante_g -= f.aplicado } })
   const ped_ = id => d.pedidos.find(p => p.id === id)
+  const sincPago = p => { p.pagado = Math.round(d.pagos.filter(g => g.pedido_id === p.id).reduce((s, g) => s + g.monto, 0) * 100) / 100 }
+  // Igual que fijar_pagado del servidor: agrega la diferencia como pago o recorta los más recientes.
+  const fijarPago = (p, total, forma, nota) => {
+    let dif = Math.round(Math.max(total, 0) * 100) / 100 - p.pagado
+    if (dif > 0) d.pagos.push({ id: uid(), pedido_id: p.id, monto: Math.round(dif * 100) / 100, fecha: new Date().toISOString(), forma, nota })
+    else for (const g of d.pagos.filter(x => x.pedido_id === p.id).sort((a, b) => b.fecha.localeCompare(a.fecha))) {
+      if (dif >= 0) break
+      if (g.monto <= -dif) { dif += g.monto; d.pagos = d.pagos.filter(x => x !== g) } else { g.monto = Math.round((g.monto + dif) * 100) / 100; dif = 0 }
+    }
+    sincPago(p)
+  }
   return {
     login: async c => demora(!!c),
     datos: async () => demora(clon()),
@@ -115,6 +157,43 @@ export function crearDemo() {
       d.pedidos.forEach(p => p.items.forEach(i => i.producto_id === id && (i.producto_id = null)))
       return demora({ ok: true })
     },
+    registrarPago: async (_, id, monto, forma, nota) => {
+      const p = ped_(id), m = Math.round(num(monto) * 100) / 100
+      if (m <= 0) return demora({ error: 'monto' })
+      if (!p) return demora({ error: 'pedido' })
+      d.pagos.push({ id: uid(), pedido_id: id, monto: m, fecha: new Date().toISOString(), forma: forma || 'Efectivo', nota: nota || null })
+      sincPago(p); return demora({ ok: true })
+    },
+    borrarPago: async (_, id) => { const g = d.pagos.find(x => x.id === id); if (!g) return demora({ error: 'pago' }); d.pagos = d.pagos.filter(x => x.id !== id); sincPago(ped_(g.pedido_id)); return demora({ ok: true }) },
+    guardarGasto: async (_, g) => {
+      if (!g.concepto?.trim()) return demora({ error: 'concepto' })
+      if (!(num(g.monto) > 0)) return demora({ error: 'monto' })
+      const id = g.id || uid(), n = { id, fecha: g.fecha || iso(new Date()), concepto: g.concepto.trim(), categoria: g.categoria || 'Otro', monto: num(g.monto), nota: g.nota || null, creado: new Date().toISOString() }
+      const i = d.gastos.findIndex(x => x.id === id)
+      i < 0 ? d.gastos.push(n) : (d.gastos[i] = { ...d.gastos[i], ...n, creado: d.gastos[i].creado })
+      return demora({ ok: true, id })
+    },
+    borrarGasto: async (_, id) => { d.gastos = d.gastos.filter(g => g.id !== id); return demora({ ok: true }) },
+    guardarCliente: async (_, c) => {
+      if (!c.nombre?.trim()) return demora({ error: 'nombre' })
+      const id = c.id || uid(), i = d.clientes.findIndex(x => x.id === id)
+      const n = { id, nombre: c.nombre.trim(), telefono: c.telefono?.trim() || null, notas: c.notas?.trim() || null, creado: i >= 0 ? d.clientes[i].creado : new Date().toISOString() }
+      i < 0 ? d.clientes.push(n) : (d.clientes[i] = n)
+      return demora({ ok: true, id })
+    },
+    borrarCliente: async (_, id) => { d.clientes = d.clientes.filter(c => c.id !== id); d.pedidos.forEach(p => p.cliente_id === id && (p.cliente_id = null)); d.cotizaciones.forEach(q => q.cliente_id === id && (q.cliente_id = null)); return demora({ ok: true }) },
+    galeria: async () => demora(structuredClone(d.galeria)),
+    guardarGaleria: async (_, f) => {
+      const id = f.id || uid(), ant = d.galeria.find(x => x.id === id)
+      if (!ant && !f.foto_data) return demora({ error: 'foto' })
+      const pedido_id = 'pedido_id' in f ? f.pedido_id || null : ant?.pedido_id || null, publico = 'publico' in f ? !!f.publico : ant ? ant.publico : true
+      if (pedido_id && d.galeria.filter(x => x.pedido_id === pedido_id && x.id !== id).length >= 4) return demora({ error: 'galeria_pedido' })
+      if (publico && d.galeria.filter(x => x.publico && x.id !== id).length >= 24) return demora({ error: 'galeria_llena' })
+      const n = { id, pedido_id, foto_data: f.foto_data || ant.foto_data, descripcion: 'descripcion' in f ? f.descripcion || null : ant?.descripcion || null, publico, orden: f.orden ?? ant?.orden ?? 0, creado: ant?.creado || new Date().toISOString() }
+      ant ? d.galeria.splice(d.galeria.indexOf(ant), 1, n) : d.galeria.unshift(n)
+      return demora({ ok: true, id })
+    },
+    borrarGaleria: async (_, id) => { d.galeria = d.galeria.filter(x => x.id !== id); return demora({ ok: true }) },
     guardarPedido: async (_, p) => {
       const id = p.id || uid()
       const items = p.items.map(i => {
@@ -125,12 +204,14 @@ export function crearDemo() {
       })
       const vivas = new Set(items.flatMap(i => i.piezas.map(z => z.id)))
       d.placas.forEach(pl => (pl.items = pl.items.filter(r => !r.pieza_id || vivas.has(r.pieza_id))))
-      const nuevo = { ...p, id, creado: ped_(id)?.creado || new Date().toISOString(), items }
+      const ant = ped_(id)
+      const nuevo = { condonado: 0, ...p, id, cliente_id: 'cliente_id' in p ? p.cliente_id || null : ant?.cliente_id || null, creado: ant?.creado || new Date().toISOString(), items, token_seguimiento: ant?.token_seguimiento || uid(), pagado: ant?.pagado || 0, ...(ant ? { condonado: ant.condonado } : {}) }
       const i = d.pedidos.findIndex(x => x.id === id)
       i < 0 ? d.pedidos.push(nuevo) : (d.pedidos[i] = nuevo)
+      if ('pagado' in p) fijarPago(nuevo, num(p.pagado), 'Otro', ant ? 'Ajuste del total pagado' : 'Al crear el pedido')
       return demora({ ok: true, id })
     },
-    borrarPedido: async (_, id) => { d.pedidos = d.pedidos.filter(p => p.id !== id); return demora({ ok: true }) },
+    borrarPedido: async (_, id) => { d.pedidos = d.pedidos.filter(p => p.id !== id); d.pagos = d.pagos.filter(g => g.pedido_id !== id); d.galeria.forEach(f => f.pedido_id === id && (f.pedido_id = null)); return demora({ ok: true }) },
     guardarPlaca: async (_, p) => {
       const id = p.id || uid(), ant = d.placas.find(x => x.id === id)
       const items = ant?.estado === 'Terminada' ? ant.items : (p.items || []).flatMap(x => { const z = x.pieza_id && piezaPorId(x.pieza_id); if (z) return [{ item_id: d.pedidos.flatMap(q => q.items).find(i => i.piezas.some(y => y.id === z.id)).id, pieza_id: z.id, cantidad: Math.min(x.cantidad, z.cantidad), aplicado: 0 }]; const i = x.item_id && itemPorId(x.item_id); return i && !tienePiezas(i) && !x.pieza_id ? [{ item_id: x.item_id, pieza_id: null, cantidad: x.cantidad, aplicado: 0 }] : [] })
@@ -187,14 +268,14 @@ export function crearDemo() {
     rolloNuevo: async (_, id) => { const r = rollo_(id), n = { ...r, id: uid(), restante_g: r.peso_g, slot: null, activo: true }; d.rollos.push(n); return demora({ ok: true, id: n.id }) },
     guardarCotizacion: async (_, q) => {
       const id = q.id || uid(), i = d.cotizaciones.findIndex(x => x.id === id)
-      const n = { cliente: q.cliente?.trim() || 'Sin nombre', telefono: q.telefono || null, renglones: q.renglones, config: q.config || {}, total: Math.max(num(q.total), 0), estado: q.estado || (i >= 0 ? d.cotizaciones[i].estado : 'Enviada'), id, creado: i >= 0 ? d.cotizaciones[i].creado : new Date().toISOString(), actualizado: new Date().toISOString() }
+      const n = { cliente: q.cliente?.trim() || 'Sin nombre', cliente_id: q.cliente_id || null, telefono: q.telefono || null, renglones: q.renglones, config: q.config || {}, total: Math.max(num(q.total), 0), estado: q.estado || (i >= 0 ? d.cotizaciones[i].estado : 'Enviada'), id, creado: i >= 0 ? d.cotizaciones[i].creado : new Date().toISOString(), actualizado: new Date().toISOString() }
       i < 0 ? d.cotizaciones.unshift(n) : (d.cotizaciones[i] = n)
       return demora({ ok: true, id })
     },
     estadoCotizacion: async (_, id, e) => { const x = d.cotizaciones.find(c => c.id === id); if (!x) return demora({ error: 'cotizacion' }); x.estado = e; return demora({ ok: true }) },
     borrarCotizacion: async (_, id) => { d.cotizaciones = d.cotizaciones.filter(c => c.id !== id); return demora({ ok: true }) },
     condonar: async (_, id, m) => { ped_(id).condonado = Math.max(m, 0); return demora({ ok: true }) },
-    pago: async (_, id, pagado) => { ped_(id).pagado = Math.max(pagado, 0); return demora({ ok: true }) },
+    pago: async (_, id, pagado) => { if (!ped_(id)) return demora({ error: 'pedido' }); fijarPago(ped_(id), Math.max(num(pagado), 0), 'Otro', 'Ajuste del total pagado'); return demora({ ok: true }) },
     guardarAjustes: async (_, a) => { d.ajustes = { ...d.ajustes, ...a }; return demora({ ok: true }) },
   }
 }

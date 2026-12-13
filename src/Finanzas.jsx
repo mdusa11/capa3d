@@ -2,6 +2,10 @@ import { useMemo, useRef, useState } from 'react'
 import { resumen, mxn, hoyISO, iso, lunesDe, fechaLarga } from './calc'
 import { Icon, Vacio, motion } from './ui'
 import { Anillo, Numero } from './fx'
+import { Barras } from './barras'
+import Gastos from './Gastos'
+import Exportar from './Exportar'
+import { negocioMeses } from './negocio'
 
 const corto = n => (Math.abs(n) >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n)))
 
@@ -129,25 +133,25 @@ function MapaCalor({ porDia }) {
   )
 }
 
-function Meses({ meses }) {
+const SERIES_MES = [['ingresos', 'var(--naranja)'], ['costos', 'var(--gris)'], ['ganancia', 'var(--verde)']]
+function Meses({ meses, series = SERIES_MES, etiqueta = 'Ingresos, costos y ganancia por mes' }) {
   const { ref, abrir, cerrar, el } = useTip()
   const W = 640, H = 240, pad = { l: 40, r: 8, t: 12, b: 28 }
-  const max = Math.max(1, ...meses.flatMap(m => [m.ingresos, m.costos, m.ganancia]))
+  const max = Math.max(1, ...meses.flatMap(m => series.map(([k]) => m[k])))
   const bw = (W - pad.l - pad.r) / meses.length
   const y = v => pad.t + (H - pad.t - pad.b) * (1 - Math.max(v, 0) / max)
   const ticks = [0, 0.5, 1].map(t => max * t)
-  const series = [['ingresos', 'var(--naranja)'], ['costos', 'var(--gris)'], ['ganancia', 'var(--verde)']]
-  const w = Math.min(22, (bw - 10) / 3)
+  const w = Math.min(22, (bw - 10) / series.length)
   return (
     <div className="tip-wrap" ref={ref} onPointerLeave={cerrar}>
-    <svg viewBox={`0 0 ${W} ${H}`} className="graf" role="img" aria-label="Ingresos, costos y ganancia por mes">
+    <svg viewBox={`0 0 ${W} ${H}`} className="graf" role="img" aria-label={etiqueta}>
       {ticks.map(t => <g key={t}><line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="rejilla" /><text x={pad.l - 6} y={y(t) + 4} textAnchor="end" className="eje">{corto(t)}</text></g>)}
       {meses.map((m, i) => (
-        <g key={m.k} transform={`translate(${pad.l + i * bw + bw / 2 - (w * 3 + 4) / 2},0)`}>
+        <g key={m.k} transform={`translate(${pad.l + i * bw + bw / 2 - (w * series.length + 4) / 2},0)`}>
           {series.map(([k, c], j) => (
             <motion.rect key={k} x={j * (w + 2)} width={w} rx="4" fill={c} tabIndex={0} aria-label={`${m.label} ${k}: ${mxn(m[k])}`} style={{ cursor: 'pointer', outline: 'none' }} onPointerEnter={e => abrir(e, `${m.label} · ${k}: ${mxn(m[k])}`)} onClick={e => abrir(e, `${m.label} · ${k}: ${mxn(m[k])}`)} onFocus={e => abrir(e, `${m.label} · ${k}: ${mxn(m[k])}`)} initial={{ y: y(0), height: 0 }} animate={{ y: y(m[k]), height: Math.max(y(0) - y(m[k]), 0) }} transition={{ delay: i * 0.06 + j * 0.04, type: 'spring', stiffness: 110, damping: 18 }}><title>{`${k}: ${mxn(m[k])}`}</title></motion.rect>
           ))}
-          <text x={(w * 3 + 4) / 2} y={H - 8} textAnchor="middle" className="eje">{m.label}</text>
+          <text x={(w * series.length + 4) / 2} y={H - 8} textAnchor="middle" className="eje">{m.label}</text>
         </g>
       ))}
     </svg>
@@ -156,33 +160,37 @@ function Meses({ meses }) {
   )
 }
 
-function Barras({ filas, val, fmt, color }) {
-  const max = Math.max(1, ...filas.map(val))
+export default function Finanzas({ datos, onNuevo }) {
+  const [tab, setTab] = useState('resumen'), [exp, setExp] = useState(false)
   return (
-    <ul className="barras">
-      {filas.map((r, i) => (
-        <li key={r.nombre}>
-          <span className="b-n">{r.nombre}</span>
-          <span className="b-pista"><motion.i style={{ background: color }} initial={{ width: 0 }} animate={{ width: `${Math.max((val(r) / max) * 100, 2)}%` }} transition={{ delay: i * 0.05, type: 'spring', stiffness: 100, damping: 18 }} /></span>
-          <b>{fmt(val(r))}</b>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <div className="enc">
+        <div><h1>Finanzas</h1><p className="sub">{tab === 'resumen' ? 'Sin contar pedidos cancelados' : 'Lo que gastas para sacar los pedidos'}</p></div>
+        <div className="enc-acc">
+          <div className="seg" role="tablist" aria-label="Sección">
+            {[['resumen', 'Resumen'], ['gastos', 'Gastos']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
+          </div>
+          <button className="btn" onClick={() => setExp(true)}><Icon n="bajar" s={18} />Exportar</button>
+        </div>
+      </div>
+      {tab === 'gastos' ? <Gastos datos={datos} /> : <Resumen datos={datos} onNuevo={onNuevo} />}
+      {exp && <Exportar datos={datos} onCerrar={() => setExp(false)} />}
+    </div>
   )
 }
 
-export default function Finanzas({ datos, onNuevo }) {
+function Resumen({ datos, onNuevo }) {
   const r = useMemo(() => resumen(datos), [datos])
+  const neg = useMemo(() => negocioMeses(datos), [datos])
   const meta = datos.ajustes.meta_ganancia
   if (!datos.pedidos.length) return <Vacio titulo="Sin datos todavía" texto="Con pedidos y precios capturados verás ingresos, costos y ganancia aquí." accion={<button className="btn primario" onClick={onNuevo}><Icon n="mas" s={18} />Nuevo pedido</button>} />
   const pct = meta ? Math.min((r.gananciaMes / meta) * 100, 100) : 0
   const kpis = [
-    ['Ingresos', r.ingresos, 'naranja', mxn], ['Costos', r.costos, 'gris', mxn], ['Ganancia', r.ganancia, 'verde', mxn],
+    ['Ingresos', r.ingresos, 'naranja', mxn], ['Costos', r.costos, 'gris', mxn], ['Ganancia por pieza', r.ganancia, 'verde', mxn],
     ['Cobrado', r.cobrado, 'verde', mxn], ['Por cobrar', r.porCobrar, r.porCobrar ? 'rojo' : 'verde', mxn], ['Piezas pendientes', r.pendientes, 'tinta', v => Math.round(v)],
   ]
   return (
     <div>
-      <div className="enc"><div><h1>Finanzas</h1><p className="sub">Sin contar pedidos cancelados</p></div></div>
       <div className="kpis">
         {kpis.map(([t, v, c, fm], i) => (
           <motion.div key={t} className={`kpi k-${c}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
@@ -196,6 +204,19 @@ export default function Finanzas({ datos, onNuevo }) {
           <div><h3>Meta del mes</h3><p className="sub"><b className="ok">{mxn(r.gananciaMes)}</b> de {mxn(meta)} de ganancia</p></div>
         </div>
       )}
+      <div className="panel">
+        <div className="t-fila"><h3>Ganancia real del negocio</h3><small>cobrado − gastos, por la fecha de cada pago</small></div>
+        <dl className="real-num">
+          <div><dt>Cobrado este mes</dt><dd>{mxn(neg.mesActual.cobrado)}</dd></div>
+          <div><dt>Gastos este mes</dt><dd className={neg.mesActual.gastos ? 'deb' : ''}>{mxn(neg.mesActual.gastos)}</dd></div>
+          <div><dt>Ganancia real del mes</dt><dd className={neg.mesActual.real >= 0 ? 'ok' : 'deb'}>{mxn(neg.mesActual.real)}</dd></div>
+          <div><dt>Acumulado</dt><dd className={neg.total.real >= 0 ? 'ok' : 'deb'}>{mxn(neg.total.real)}</dd></div>
+        </dl>
+        {neg.filas.length > 0 && <>
+          <span className="leyenda"><i style={{ background: 'var(--naranja)' }} />Cobrado<i style={{ background: 'var(--gris)' }} />Gastos<i style={{ background: 'var(--verde)' }} />Ganancia real</span>
+          <Meses meses={neg.filas} series={[['cobrado', 'var(--naranja)'], ['gastos', 'var(--gris)'], ['real', 'var(--verde)']]} etiqueta="Cobrado, gastos y ganancia real por mes" />
+        </>}
+      </div>
       <div className="panel"><div className="t-fila"><h3>Ingresos por semana</h3><small>últimas 12 semanas</small></div><AreaSemanas semanas={r.semanas} /></div>
       <div className="panel">
         <div className="t-fila"><h3>Por mes</h3>

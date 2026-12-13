@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Icon } from './ui'
 import { promedioKg, mxn2, umbralG, UMBRAL, margenObjAj, redondeoAj, anticipoAj } from './calc'
 import { DEMO } from './api'
+import { GaleriaAdmin } from './Galeria'
 
 export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAviso }) {
   const a = datos.ajustes
@@ -51,6 +52,7 @@ export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAvi
         </div>
         <div className="form-pie"><span className="esp" /><button className="btn primario" disabled={busy}>{busy ? 'Guardando…' : 'Guardar ajustes'}</button></div>
       </form>
+      <GaleriaAdmin />
       <div className="panel fila-aj">
         <div><h3>Apariencia</h3><p className="sub">Claro, oscuro o el del dispositivo</p></div>
         <div className="seg">

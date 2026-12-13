@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ESTADOS, COLOR, COLOR_PLACA, avance, avanceItem, tienePiezas, estadoPago, totalPedido, costoPedido, num, mxn, fechaLarga, fotoDe, placasDeItem } from './calc'
 import { Icon, Modal, Estado, Alerta, Progreso, Foto } from './ui'
 import { PiezasEditor, aApi, aForm, desdePlantilla, piezaNueva } from './Piezas'
+import { api } from './api'
+import { useSesion } from './ctx'
+import { confeti } from './fx'
+import { FORMAS } from './negocio'
+import { ListaPagos, Seguimiento } from './Extras'
+import { GaleriaPedido } from './Galeria'
 
 function Pagado({ ped, onPago }) {
   const [ed, setEd] = useState(false), [v, setV] = useState('')
@@ -12,16 +18,18 @@ function Pagado({ ped, onPago }) {
     : <button className="pago-monto" onClick={() => { setV(String(num(ped.pagado))); setEd(true) }} title="Toca para editar">{mxn(ped.pagado)}<Icon n="editar" s={14} /></button>
 }
 
-function Pago({ ped, onPago, onCondonar, foco }) {
-  const ep = estadoPago(ped), [abono, setAbono] = useState('')
+function Pago({ ped, pagos, onPago, onCondonar, foco }) {
+  const { clave, op } = useSesion()
+  const ep = estadoPago(ped), [abono, setAbono] = useState(''), [forma, setForma] = useState('Efectivo')
   const ref = useRef(null)
   useEffect(() => { foco === 'pago' && ref.current?.scrollIntoView({ block: 'center' }) }, [foco])
-  const sumar = e => { e.preventDefault(); const a = num(abono); if (a > 0) { onPago(ped.id, num(ped.pagado) + a); setAbono('') } }
+  const registrar = async monto => { const ok = await op(() => api.registrarPago(clave, ped.id, monto, forma, null), 'Pago registrado'); ok && ep.deb > 0 && monto >= ep.deb && confeti() }
+  const sumar = e => { e.preventDefault(); const a = num(abono); if (a > 0) { registrar(a); setAbono('') } }
   return (
     <section className="pago" ref={ref} aria-label="Pago">
       <div className="pago-cab">
         <span className={`chip-pago pg-${ep.tipo}`}>{ep.texto}</span>
-        {ep.tipo === 'debe' && <button className="btn primario" onClick={() => onPago(ped.id, ep.neto)}><Icon n="check" s={18} />Ya pagó todo</button>}
+        {ep.tipo === 'debe' && <button className="btn primario" onClick={() => registrar(ep.deb)}><Icon n="check" s={18} />Ya pagó todo</button>}
         {ep.tipo === 'debe' && onCondonar && <button className="btn" onClick={() => confirm(`¿Condonar los ${mxn(ep.deb)} que faltan? No contarán como ingreso.`) && onCondonar(ped.id, ep.cond + ep.deb)}>Condonar {mxn(ep.deb)}</button>}
       </div>
       <dl className="pago-num">
@@ -34,9 +42,11 @@ function Pago({ ped, onPago, onCondonar, foco }) {
       {ep.tipo !== 'sin' && (
         <form className="abono" onSubmit={sumar}>
           <input type="number" min="0" step="any" inputMode="decimal" placeholder="Abono (MXN)" value={abono} onChange={e => setAbono(e.target.value)} aria-label="Monto del abono" />
+          <select value={forma} onChange={e => setForma(e.target.value)} aria-label="Forma de pago">{FORMAS.map(f => <option key={f}>{f}</option>)}</select>
           <button className="btn" disabled={num(abono) <= 0}>Registrar abono</button>
         </form>
       )}
+      <ListaPagos ped={ped} pagos={pagos} />
     </section>
   )
 }
@@ -109,9 +119,11 @@ export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvan
         ))}
         {!ped.items.length && <li className="sub">Sin renglones.</li>}
       </ul>
-      <Pago ped={ped} onPago={onPago} onCondonar={onCondonar} foco={foco} />
+      <Pago ped={ped} pagos={datos.pagos} onPago={onPago} onCondonar={onCondonar} foco={foco} />
       {cost > 0 && <p className="calculo"><span>Costo est. <b>{mxn(cost)}</b></span><span>Ganancia est. <b>{mxn(tot - cost)}</b></span></p>}
       {ped.notas && <p className="notas">{ped.notas}</p>}
+      <Seguimiento ped={ped} datos={datos} />
+      {ped.estado === 'Entregado' && <GaleriaPedido ped={ped} />}
       <div className="form-pie">
         <button className="btn peligro" onClick={() => onBorrar(ped)}><Icon n="basura" s={18} />Borrar</button>
         <span className="esp" />
@@ -123,7 +135,7 @@ export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvan
 
 const nuevoItem = () => ({ _k: Math.random(), producto: '', producto_id: null, cantidad: 1, personalizacion: '', precio_unitario: '', hechas: 0, piezas: [] })
 const toForm = p => ({
-  cliente: p?.cliente || '', telefono: p?.telefono || '', entrega: p?.entrega || '', estado: p?.estado || 'Pendiente',
+  cliente: p?.cliente || '', cliente_id: p?.cliente_id || null, telefono: p?.telefono || '', entrega: p?.entrega || '', estado: p?.estado || 'Pendiente',
   anticipo: p?.anticipo ?? '', pagado: p?.pagado ?? '', notas: p?.notas || '',
   items: p?.items?.length ? p.items.map(i => ({ ...i, _k: i.id, personalizacion: i.personalizacion || '', precio_unitario: i.precio_unitario ?? '', piezas: aForm(i.piezas) })) : [nuevoItem()],
 })
@@ -132,6 +144,15 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
   const [f, setF] = useState(() => toForm(ped))
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
+  const { clave, recargar, aviso } = useSesion()
+  const clientes = datos.clientes || []
+  const cambiarCliente = e => {
+    const v = e.target.value, m = clientes.find(c => c.nombre.toLowerCase() === v.trim().toLowerCase())
+    setF({ ...f, cliente: v, cliente_id: m?.id || null, telefono: m?.telefono && !f.telefono ? m.telefono : f.telefono })
+  }
+  const altaCliente = async () => {
+    try { const r = await api.guardarCliente(clave, { nombre: f.cliente.trim(), telefono: f.telefono.trim() || null }); await recargar(); setF(x => ({ ...x, cliente_id: r.id })); aviso('Cliente guardado') } catch (e) { aviso(e.message) }
+  }
   const setItem = (k, campo, v) => setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, [campo]: v, ...(campo === 'cantidad' ? { piezas: i.piezas.map(z => (z._por ? { ...z, cantidad: z._por * Math.max(1, num(v, 1)) } : z)) } : {}) } : i)) })
   const elegir = (k, id) => {
     const p = datos.productos.find(x => x.id === id)
@@ -141,7 +162,7 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
   const guardar = async e => {
     e.preventDefault(); setBusy(true)
     await onGuardar({
-      ...(ped?.id ? { id: ped.id } : {}), cliente: f.cliente.trim(), telefono: f.telefono.trim() || null, entrega: f.entrega || null, estado: f.estado,
+      ...(ped?.id ? { id: ped.id } : {}), cliente: f.cliente.trim(), cliente_id: f.cliente_id, telefono: f.telefono.trim() || null, entrega: f.entrega || null, estado: f.estado,
       anticipo: num(f.anticipo), pagado: num(f.pagado), notas: f.notas.trim() || null,
       items: f.items.filter(i => i.producto.trim()).map(i => ({
         ...(i.id ? { id: i.id } : {}), producto_id: i.producto_id, producto: i.producto.trim(), cantidad: Math.max(1, Math.round(num(i.cantidad, 1))),
@@ -154,7 +175,10 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
     <Modal titulo={ped?.id ? 'Editar pedido' : 'Nuevo pedido'} onClose={onCerrar} ancho={720}>
       <form onSubmit={guardar} className="form">
         <div className="dos">
-          <label>Cliente<input required maxLength={120} value={f.cliente} onChange={set('cliente')} autoFocus /></label>
+          <label>Cliente<input required maxLength={120} list="clientes-lista" value={f.cliente} onChange={cambiarCliente} autoFocus autoComplete="off" />
+            <datalist id="clientes-lista">{clientes.map(c => <option key={c.id} value={c.nombre} />)}</datalist>
+            {f.cliente_id ? <small>Cliente guardado</small> : f.cliente.trim() ? <button type="button" className="link" onClick={altaCliente}>Guardar «{f.cliente.trim()}» como cliente</button> : <small>Elige uno de tu lista o escribe uno nuevo</small>}
+          </label>
           <label>Teléfono (opcional)<input type="tel" maxLength={40} value={f.telefono} onChange={set('telefono')} /></label>
           <label>Fecha de entrega<input type="date" value={f.entrega} onChange={set('entrega')} /></label>
           <label>Estado<select value={f.estado} onChange={set('estado')}>{ESTADOS.map(e => <option key={e}>{e}</option>)}</select></label>

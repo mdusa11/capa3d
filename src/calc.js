@@ -58,19 +58,32 @@ function semanasRecientes(m, n) {
   return out
 }
 
+// Mes (aaaa-mm, hora local) de un pago o gasto.
+export const mesDeFecha = f => (f.length === 10 ? f : iso(new Date(f))).slice(0, 7)
+// Pagos que cuentan como ingreso: por pedido, en orden de fecha, sin pasar del neto (respeta condonado). Sin pagos → usa pagado.
+export function pagosReales(datos) {
+  const por = new Map()
+  for (const g of datos.pagos || []) (por.get(g.pedido_id) || por.set(g.pedido_id, []).get(g.pedido_id)).push(g)
+  return datos.pedidos.filter(p => p.estado !== 'Cancelado').flatMap(p => {
+    const t = netoPedido(p)
+    let resto = t || Infinity
+    const l = (por.get(p.id) || (num(p.pagado) > 0 ? [{ id: p.id, pedido_id: p.id, monto: p.pagado, fecha: p.actualizado || p.creado || new Date().toISOString(), forma: 'Otro' }] : [])).slice().sort((a, b) => a.fecha.localeCompare(b.fecha))
+    return l.map(g => { const m = Math.min(num(g.monto), resto); resto -= m; return { ...g, monto: m } })
+  })
+}
+export const cobradoPorMes = datos => pagosReales(datos).reduce((m, g) => { const k = mesDeFecha(g.fecha); m[k] = (m[k] || 0) + g.monto; return m }, {})
+
 export function resumen(datos) {
   const { pedidos, productos, ajustes } = datos
   const act = pedidos.filter(p => p.estado !== 'Cancelado')
   let ingresos = 0, costos = 0, cobrado = 0, pendientes = 0
   const meses = {}, prods = {}, cats = {}, dias = {}, sem = {}, mesAct = hoyISO().slice(0, 7)
-  let cobradoMes = 0
   for (const p of act) {
     const tb = totalPedido(p), t = netoPedido(p), f = tb ? t / tb : 1, c = costoPedido(p, productos, ajustes)
     ingresos += t; costos += c; cobrado += Math.min(num(p.pagado), t || num(p.pagado))
     if (p.estado !== 'Entregado') pendientes += p.items.reduce((s, i) => s + i.cantidad - i.hechas, 0)
     const m = (meses[mesDe(p)] ||= { ingresos: 0, costos: 0 })
     m.ingresos += t; m.costos += c
-    if (mesDe(p) === mesAct) cobradoMes += Math.min(num(p.pagado), t || num(p.pagado))
     const fd = (p.entrega || p.creado || hoyISO()).slice(0, 10), sk = lunesDe(fd)
     sem[sk] = (sem[sk] || 0) + t
     if (p.entrega) { const d = (dias[p.entrega] ||= { ingresos: 0, n: 0 }); d.ingresos += t; d.n += 1 }
@@ -85,6 +98,7 @@ export function resumen(datos) {
       cats[ck] = (cats[ck] || 0) + i.cantidad * num(i.precio_unitario) * f
     }
   }
+  const cobradoMes = cobradoPorMes(datos)[mesAct] || 0
   const porCobrar = act.reduce((s, p) => s + Math.max(netoPedido(p) - num(p.pagado), 0), 0)
   const listaProds = Object.values(prods).map(r => ({ ...r, ganancia: r.ingresos - r.costos }))
   const claves = Object.keys(meses).sort()
