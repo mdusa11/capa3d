@@ -125,7 +125,7 @@ export default function App() {
             {vista === 'finanzas' && <Finanzas datos={datos} onNuevo={() => setForm({})} />}
             {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
               onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
-            {vista === 'ajustes' && <Ajustes datos={datos} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')} />}
+            {vista === 'ajustes' && <Ajustes datos={datos} onAviso={setAviso} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')} />}
           </motion.div>
         )}
       </main>

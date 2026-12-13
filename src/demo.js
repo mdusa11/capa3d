@@ -18,6 +18,8 @@ export function crearDemo() {
     P('Set Grinch mesa del 24', 450, 340, 22, 30, [Z('Grinch', 1, 'verde'), Z('Árbol', 1, 'verde'), Z('Letreros/flechas', 1, 'rojo'), Z('Maceta', 1, 'negro'), Z('Postes y patas', 1, 'café'), Z('Sillón', 1, 'rojo'), Z('Base de nieve', 1, 'blanco')]),
   ]
   const pr = n => productos.find(p => p.nombre.startsWith(n))
+  productos.forEach(p => Object.assign(p, { publico: false, descripcion_publica: '', mostrar_precio: true, categoria: '', orden_catalogo: 0 }))
+  ;[['Reno', 'Navidad', 'Adorno navideño de 10 cm con tu nombre.'], ['Santa', 'Navidad', 'Santa con gorro rojo y barba blanca.'], ['Muñeco', 'Navidad', 'Con bufanda y gorro.'], ['Set Grinch', 'Navidad', 'Escena completa para la mesa del 24, por piezas.'], ['Esfera', 'Personalizados', 'Esfera con tu nombre.']].forEach(([n, categoria, descripcion_publica]) => Object.assign(pr(n), { publico: true, categoria, descripcion_publica }))
   const I = (n, cant, hechas, pers, hp) => {
     const p = pr(n)
     const piezas = hp ? p.piezas.map((z, k) => ({ id: uid(), nombre: z.nombre, color: z.color, cantidad: z.cantidad * cant, hechas: hp[k] ?? 0 })) : []
@@ -26,7 +28,7 @@ export function crearDemo() {
   const ped = (cliente, entrega, estado, items, pagado = 0, anticipo = 0, notas = null, telefono = null) =>
     ({ id: uid(), cliente, telefono, entrega, estado, anticipo, pagado, notas, creado: new Date().toISOString(), items })
   const d = {
-    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150, margen_obj: 60, redondeo: 5, anticipo_pct: 50 },
+    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150, margen_obj: 60, redondeo: 5, anticipo_pct: 50, catalogo_activo: true, whatsapp_negocio: '', catalogo_titulo: 'Catálogo Capa 3D', catalogo_intro: 'Impresión 3D personalizada. Elige, ponle tu nombre y te lo hacemos.', instagram: '' },
     productos,
     pedidos: [
       ped('Pedido 1', dia(-1), 'Imprimiendo', [I('Reno', 3, 3), I('Jengibre', 3, 3), I('Santa', 3, 2), I('Muñeco', 3, 3), I('Oso', 3, 1)], 600, 300, 'Demo: todas las piezas casi listas', '33 1234 5678'),

@@ -4,7 +4,8 @@ import { reducirFoto } from './foto'
 import { PiezasEditor, aApi, aForm } from './Piezas'
 import { Icon, Modal, AnimatePresence, motion, Vacio, Foto } from './ui'
 
-const vacio = { nombre: '', foto: '', foto_data: '', precio: '', gramos: '', horas: '', otros: '' }
+const vacio = { nombre: '', foto: '', foto_data: '', precio: '', gramos: '', horas: '', otros: '', publico: false, descripcion_publica: '', mostrar_precio: true, categoria: '', orden_catalogo: '' }
+const CATEGORIAS = ['Navidad', 'Llaveros', 'Letreros', 'Hogar', 'Personalizados']
 const toForm = p => Object.fromEntries(Object.entries({ ...vacio, ...p }).map(([k, v]) => [k, v ?? '']))
 
 function FotoCampo({ f, setF }) {
@@ -35,7 +36,7 @@ function FotoCampo({ f, setF }) {
   )
 }
 
-function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
+function Form({ prod, ajustes, categorias, onGuardar, onBorrar, onCerrar }) {
   const [f, setF] = useState(() => { const { piezas, ...r } = prod || {}; return toForm(r) })
   const [piezas, setPiezas] = useState(() => aForm(prod?.piezas))
   const [busy, setBusy] = useState(false)
@@ -44,7 +45,7 @@ function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
   const guardar = async e => {
     e.preventDefault(); setBusy(true)
     const n = k => (f[k] === '' ? null : +f[k])
-    await onGuardar({ ...(prod?.id ? { id: prod.id } : {}), nombre: f.nombre.trim(), foto: f.foto.trim() || null, foto_data: f.foto_data || null, precio: n('precio'), gramos: n('gramos'), horas: n('horas'), otros: n('otros'), piezas: aApi(piezas).map(z => ({ ...z, hechas: undefined })) })
+    await onGuardar({ ...(prod?.id ? { id: prod.id } : {}), nombre: f.nombre.trim(), foto: f.foto.trim() || null, foto_data: f.foto_data || null, precio: n('precio'), gramos: n('gramos'), horas: n('horas'), otros: n('otros'), publico: !!f.publico, descripcion_publica: f.descripcion_publica.trim() || null, mostrar_precio: !!f.mostrar_precio, categoria: f.categoria.trim() || null, orden_catalogo: Math.round(+f.orden_catalogo || 0), piezas: aApi(piezas).map(z => ({ ...z, hechas: undefined })) })
     setBusy(false)
   }
   return (
@@ -62,6 +63,22 @@ function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
           <legend>Piezas que lleva (opcional)</legend>
           <p className="sub pz-ayuda">Para sets que se cobran como uno pero se imprimen por partes. Cada fila: nombre, cantidad por unidad y color. Al agregarlo a un pedido se copian al renglón, multiplicadas por la cantidad.</p>
           <PiezasEditor lista={piezas} onChange={setPiezas} mover rotulo="Cantidad por unidad" />
+        </fieldset>
+        <fieldset className="renglones cat-pub">
+          <legend>Catálogo público</legend>
+          <label className="switch"><input type="checkbox" role="switch" checked={!!f.publico} onChange={e => setF({ ...f, publico: e.target.checked })} /><span className="sw" aria-hidden="true" /><b>Mostrar en catálogo</b></label>
+          {f.publico && (
+            <>
+              <div className="dos">
+                <label>Categoría<input list="categorias-cat" maxLength={40} value={f.categoria} onChange={set('categoria')} placeholder="Navidad, Llaveros…" /><datalist id="categorias-cat">{categorias.map(c => <option key={c} value={c} />)}</datalist></label>
+                <label>Orden en el catálogo<input type="number" inputMode="numeric" value={f.orden_catalogo} onChange={set('orden_catalogo')} placeholder="0" /><small>Menor número sale primero</small></label>
+              </div>
+              <label>Descripción pública<textarea rows="3" maxLength={500} value={f.descripcion_publica} onChange={set('descripcion_publica')} placeholder="Lo que verá el cliente: tamaño, colores, qué se puede personalizar" /><small>{f.descripcion_publica.length}/500</small></label>
+              <label className="chk"><input type="checkbox" checked={!!f.mostrar_precio} onChange={e => setF({ ...f, mostrar_precio: e.target.checked })} />Mostrar el precio (si no, dice «Pregunta precio»)</label>
+              {!(f.foto_data || f.foto) && <p className="aviso">Agrega una foto: sin ella el catálogo muestra un cuadro vacío.</p>}
+              <small>Solo se publican nombre, descripción, categoría, foto, precio y piezas. Costos, gramos y horas nunca salen.</small>
+            </>
+          )}
         </fieldset>
         <div className="calculo">
           <span>Costo <b>{mxn(costo)}</b></span>
@@ -81,7 +98,11 @@ function Form({ prod, ajustes, onGuardar, onBorrar, onCerrar }) {
 
 export default function Productos({ datos, onGuardar, onBorrar }) {
   const [ed, setEd] = useState(null)
-  const { productos, ajustes } = datos
+  const [fil, setFil] = useState('todos')
+  const { productos: todos, ajustes } = datos
+  const publicados = todos.filter(p => p.publico).length
+  const productos = fil === 'pub' ? todos.filter(p => p.publico) : fil === 'priv' ? todos.filter(p => !p.publico) : todos
+  const categorias = [...new Set([...CATEGORIAS, ...todos.map(p => p.categoria).filter(Boolean)])]
   const sinCostos = !num(ajustes.costo_kg) && !num(ajustes.costo_hora)
   const cerrar = () => setEd(null)
   return (
@@ -90,6 +111,15 @@ export default function Productos({ datos, onGuardar, onBorrar }) {
         <div><h1>Productos</h1><p className="sub">Catálogo con costo y ganancia calculados</p></div>
         <button className="btn primario" onClick={() => setEd({})}><Icon n="mas" s={18} />Nuevo producto</button>
       </div>
+      {todos.length > 0 && (
+        <div className="filtros-prod">
+          <div className="seg" role="tablist" aria-label="Filtrar por catálogo público">
+            <button role="tab" aria-selected={fil === 'todos'} className={fil === 'todos' ? 'on' : ''} onClick={() => setFil('todos')}>Todos ({todos.length})</button>
+            <button role="tab" aria-selected={fil === 'pub'} className={fil === 'pub' ? 'on' : ''} onClick={() => setFil('pub')}>En catálogo ({publicados})</button>
+            <button role="tab" aria-selected={fil === 'priv'} className={fil === 'priv' ? 'on' : ''} onClick={() => setFil('priv')}>Sin publicar ({todos.length - publicados})</button>
+          </div>
+        </div>
+      )}
       {sinCostos && productos.length > 0 && <p className="aviso">Falta el costo del filamento y de la hora de máquina en Ajustes: sin eso el costo solo cuenta «otros costos».</p>}
       {productos.length ? (
         <div className="prod-grid">
@@ -99,6 +129,7 @@ export default function Productos({ datos, onGuardar, onBorrar }) {
               <motion.button layout key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -3 }} className="prod" onClick={() => setEd(p)}>
                 <div className="prod-foto"><Foto src={fotoDe(p)} cls="prod-img" /></div>
                 <h3>{p.nombre}</h3>
+                {p.publico && <span className="chip-pub">En catálogo</span>}
                 {p.piezas?.length > 0 && <span className="chip-color">Set · {p.piezas.reduce((s, z) => s + z.cantidad, 0)} piezas</span>}
                 <dl>
                   <div><dt>Precio</dt><dd>{p.precio == null ? '—' : mxn(p.precio)}</dd></div>
@@ -111,9 +142,9 @@ export default function Productos({ datos, onGuardar, onBorrar }) {
             )
           })}
         </div>
-      ) : <Vacio titulo="Catálogo vacío" texto="Agrega tus productos con gramos y horas para saber cuánto ganas en cada uno." accion={<button className="btn primario" onClick={() => setEd({})}><Icon n="mas" s={18} />Agregar producto</button>} />}
+      ) : todos.length ? <p className="aviso">No hay productos en este filtro.</p> : <Vacio titulo="Catálogo vacío" texto="Agrega tus productos con gramos y horas para saber cuánto ganas en cada uno." accion={<button className="btn primario" onClick={() => setEd({})}><Icon n="mas" s={18} />Agregar producto</button>} />}
       <AnimatePresence>
-        {ed && <Form key={ed.id || 'nuevo'} prod={ed} ajustes={ajustes} onCerrar={cerrar} onGuardar={async p => { if (await onGuardar(p)) cerrar() }} onBorrar={async p => { if (confirm(`¿Borrar «${p.nombre}»? Los pedidos que lo usan se conservan.`)) { await onBorrar(p.id); cerrar() } }} />}
+        {ed && <Form key={ed.id || 'nuevo'} prod={ed} ajustes={ajustes} categorias={categorias} onCerrar={cerrar} onGuardar={async p => { if (await onGuardar(p)) cerrar() }} onBorrar={async p => { if (confirm(`¿Borrar «${p.nombre}»? Los pedidos que lo usan se conservan.`)) { await onBorrar(p.id); cerrar() } }} />}
       </AnimatePresence>
     </div>
   )
