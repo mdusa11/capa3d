@@ -16,12 +16,15 @@ import Ajustes from './Ajustes'
 import Clientes from './Clientes'
 import { Sesion } from './ctx'
 import { Detalle, Formulario } from './Pedido'
+import Avisos from './Avisos'
+import Etiquetas from './Etiquetas'
 
 const NAV = [['hoy', 'Hoy'], ['tablero', 'Tablero'], ['cola', 'Cola'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
 const ENT = ['entregas', 'Entregas']
 const AJ = ['ajustes', 'Ajustes']
 const COT = ['cotizar', 'Cotizar']
 const CLI = ['clientes', 'Clientes']
+const VISTAS = new Set([...NAV, ENT, AJ, COT, CLI].map(([k]) => k))
 const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
 
@@ -29,7 +32,14 @@ export default function App() {
   const [clave, setClave] = useState(() => (DEMO ? 'demo' : ss.get()))
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
-  const [vista, setVista] = useState(() => (DEMO && location.hash.slice(1)) || 'hoy')
+  // #vista abre esa vista (lo usan los avisos al tocarlos; en demo, cualquier hash).
+  const [vista, setVista] = useState(() => { const h = location.hash.slice(1); return (DEMO || VISTAS.has(h)) && h ? h : 'hoy' })
+  const [etiquetas, setEtiquetas] = useState(null)
+  useEffect(() => {
+    const f = e => { if (e.data?.tipo === 'vista' && VISTAS.has(e.data.vista)) { setDetalle(null); setVista(e.data.vista) } }
+    navigator.serviceWorker?.addEventListener('message', f)
+    return () => navigator.serviceWorker?.removeEventListener('message', f)
+  }, [])
   const [detalle, setDetalle] = useState(null)
   const [foco, setFoco] = useState(null)
   const [pregunta, setPregunta] = useState(null)
@@ -140,7 +150,7 @@ export default function App() {
         {!datos ? <Esqueleto /> : (
           <motion.div key={vista} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
             {vista === 'hoy' && <Hoy datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} onCotizar={() => setVista('cotizar')} onVista={setVista} onAjustes={() => setVista('ajustes')} />}
-            {vista === 'tablero' && <Tablero datos={datos} onCotizar={() => setVista('cotizar')} onAbrir={abrir} onEstado={estado} onNuevo={() => setForm({})} />}
+            {vista === 'tablero' && <Tablero datos={datos} onCotizar={() => setVista('cotizar')} onAbrir={abrir} onEstado={estado} onNuevo={() => setForm({})} onEtiquetas={() => setEtiquetas(datos.pedidos.filter(p => p.estado === 'Listo'))} />}
             {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={abrir}
               onGuardar={p => op(() => api.guardarPlaca(clave, p), 'Placa guardada')} onBorrar={id => op(() => api.borrarPlaca(clave, id), 'Placa borrada')} />}
             {vista === 'cotizar' && <Cotizador datos={datos} onGuardar={guardarCot} onConvertir={convertirCot} onCrearProducto={crearProducto} onAjustes={() => setVista('ajustes')} onAviso={setAviso}
@@ -151,13 +161,16 @@ export default function App() {
             {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
               onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
             {vista === 'clientes' && <Clientes datos={datos} onAbrir={abrir} />}
-            {vista === 'ajustes' && <Ajustes datos={datos} onAviso={setAviso} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')} />}
+            {vista === 'ajustes' && <Ajustes datos={datos} onAviso={setAviso} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')}>
+              <Avisos clave={clave} umbral={datos.ajustes.alerta_g ?? 150} onAviso={setAviso} />
+            </Ajustes>}
           </motion.div>
         )}
       </main>
       <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k || (k === 'hoy' && vista === 'entregas') ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
       <AnimatePresence>
-        {ped && !form && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCondonar={condonar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)}
+        {etiquetas && <Etiquetas key="etq" peds={etiquetas} onCerrar={() => setEtiquetas(null)} />}
+        {ped && !form && !etiquetas && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCondonar={condonar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)} onEtiqueta={p => setEtiquetas([p])}
           onBorrar={async p => { if (confirm(`¿Borrar el pedido de «${p.cliente}»? No se puede deshacer.`)) { setDetalle(null); await op(() => api.borrarPedido(clave, p.id), 'Pedido borrado') } }} />}
         {form && <Formulario key="form" ped={form.id ? form : null} datos={datos} onCerrar={() => setForm(null)}
           onGuardar={async p => { if (await op(() => api.guardarPedido(clave, p), 'Pedido guardado')) setForm(null) }} />}

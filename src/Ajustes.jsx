@@ -4,7 +4,7 @@ import { promedioKg, mxn2, umbralG, UMBRAL, margenObjAj, redondeoAj, anticipoAj 
 import { DEMO } from './api'
 import { GaleriaAdmin } from './Galeria'
 
-export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAviso }) {
+export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAviso, children }) {
   const a = datos.ajustes
   const [f, setF] = useState({ costo_kg: a.costo_kg ?? 0, costo_hora: a.costo_hora ?? 0, meta_ganancia: a.meta_ganancia ?? 0, margen_placas: a.margen_placas ?? 40, alerta_g: umbralG(a), margen_obj: margenObjAj(a), redondeo: redondeoAj(a), anticipo_pct: anticipoAj(a), catalogo_activo: !!a.catalogo_activo, whatsapp_negocio: a.whatsapp_negocio || '', catalogo_titulo: a.catalogo_titulo || 'Catálogo Capa 3D', catalogo_intro: a.catalogo_intro || '', instagram: a.instagram || '' })
   const [busy, setBusy] = useState(false)
@@ -53,6 +53,7 @@ export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAvi
         <div className="form-pie"><span className="esp" /><button className="btn primario" disabled={busy}>{busy ? 'Guardando…' : 'Guardar ajustes'}</button></div>
       </form>
       <GaleriaAdmin />
+      {children}
       <div className="panel fila-aj">
         <div><h3>Apariencia</h3><p className="sub">Claro, oscuro o el del dispositivo</p></div>
         <div className="seg">

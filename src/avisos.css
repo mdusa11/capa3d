@@ -1,0 +1,12 @@
+.avisos { display: grid; gap: 12px; }
+.avisos .sub { margin: 0; line-height: 1.45; }
+.av-cab { display: flex; align-items: center; gap: 12px; }
+.av-cab h3 { margin: 0; }
+.av-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--naranja) 14%, transparent); color: var(--naranja-tx); flex: none; }
+.av-estado { margin: 2px 0 0; font-size: .86rem; font-weight: 600; color: var(--texto2); }
+.av-estado.ok { color: var(--verde); }
+.av-estado.warn { color: var(--naranja-tx); }
+.avisos .av-ios { margin: 0; }
+.av-bot { display: flex; flex-wrap: wrap; gap: 10px; }
+.av-bot .btn { min-height: 44px; }
+@media (max-width: 699px) { .av-bot .btn { flex: 1 1 100%; } }

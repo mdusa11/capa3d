@@ -30,6 +30,7 @@ const MSG = {
   foto: 'La foto no sirve o es muy pesada',
   galeria_llena: 'Ya hay 24 fotos públicas. Oculta o borra alguna.',
   galeria_pedido: 'Un pedido admite hasta 4 fotos',
+  suscripcion: 'El navegador no dio una suscripción válida',
 }
 
 async function rpc(fn, args) {
@@ -73,6 +74,8 @@ export const api = DEMO
       ajustarRollo: (c, id, modo, g) => rpc('capa3d_ajustar_rollo', { p_clave: c, p_id: id, p_modo: modo, p_gramos: g }),
       rolloNuevo: (c, id) => rpc('capa3d_rollo_nuevo', { p_clave: c, p_id: id }),
       condonar: (c, id, m) => rpc('capa3d_condonar', { p_clave: c, p_id: id, p_monto: m }),
+      suscribirPush: (c, sub) => rpc('capa3d_push_suscribir', { p_clave: c, p_sub: sub }),
+      quitarPush: (c, endpoint) => rpc('capa3d_push_quitar', { p_clave: c, p_endpoint: endpoint }),
       pago: (c, id, pagado) => rpc('capa3d_pago', { p_clave: c, p_id: id, p_pagado: pagado }),
       registrarPago: (c, id, monto, forma, nota) => rpc('capa3d_registrar_pago', { p_clave: c, p_pedido: id, p_monto: monto, p_forma: forma, p_nota: nota || null }),
       borrarPago: (c, id) => rpc('capa3d_borrar_pago', { p_clave: c, p_id: id }),
