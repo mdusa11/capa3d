@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
-  "dependencies": { "@supabase/supabase-js": "2.45.4", "framer-motion": "11.11.17", "react": "18.3.1", "react-dom": "18.3.1" },
-  "devDependencies": { "@vitejs/plugin-react": "4.3.4", "vite": "5.4.11" }
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview", "avisos": "node scripts/avisos.mjs", "vapid": "node scripts/vapid.mjs" },
+  "dependencies": { "@supabase/supabase-js": "2.45.4", "fflate": "0.8.2", "framer-motion": "11.11.17", "qrcode-generator": "2.0.4", "react": "18.3.1", "react-dom": "18.3.1" },
+  "devDependencies": { "@vitejs/plugin-react": "4.3.4", "vite": "5.4.11", "web-push": "3.6.7" }
 }
