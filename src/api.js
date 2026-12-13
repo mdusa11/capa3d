@@ -19,6 +19,8 @@ const MSG = {
   slot: 'Slot no válido',
   pedido: 'El pedido ya no existe',
   pieza: 'La pieza ya no existe',
+  cotizacion: 'La cotización ya no existe',
+  renglones: 'Faltan los renglones de la cotización',
   piezas: 'Ese renglón se avanza por piezas',
 }
 
@@ -50,6 +52,9 @@ export const api = DEMO
       borrarPedido: (c, id) => rpc('capa3d_borrar_pedido', { p_clave: c, p_id: id }),
       estadoPedido: (c, id, e) => rpc('capa3d_estado_pedido', { p_clave: c, p_id: id, p_estado: e }),
       avanceItem: (c, id, h) => rpc('capa3d_avance_item', { p_clave: c, p_item_id: id, p_hechas: h }),
+      guardarCotizacion: (c, q) => rpc('capa3d_guardar_cotizacion', { p_clave: c, p_cot: q }),
+      estadoCotizacion: (c, id, e) => rpc('capa3d_estado_cotizacion', { p_clave: c, p_id: id, p_estado: e }),
+      borrarCotizacion: (c, id) => rpc('capa3d_borrar_cotizacion', { p_clave: c, p_id: id }),
       avancePieza: (c, id, h) => rpc('capa3d_avance_pieza', { p_clave: c, p_pieza_id: id, p_hechas: h }),
       guardarPlaca: (c, p) => rpc('capa3d_guardar_placa', { p_clave: c, p_placa: p }),
       borrarPlaca: (c, id) => rpc('capa3d_borrar_placa', { p_clave: c, p_id: id }),

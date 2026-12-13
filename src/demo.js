@@ -26,7 +26,7 @@ export function crearDemo() {
   const ped = (cliente, entrega, estado, items, pagado = 0, anticipo = 0, notas = null, telefono = null) =>
     ({ id: uid(), cliente, telefono, entrega, estado, anticipo, pagado, notas, creado: new Date().toISOString(), items })
   const d = {
-    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150 },
+    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150, margen_obj: 60, redondeo: 5, anticipo_pct: 50 },
     productos,
     pedidos: [
       ped('Pedido 1', dia(-1), 'Imprimiendo', [I('Reno', 3, 3), I('Jengibre', 3, 3), I('Santa', 3, 2), I('Muñeco', 3, 3), I('Oso', 3, 1)], 600, 300, 'Demo: todas las piezas casi listas', '33 1234 5678'),
@@ -70,6 +70,13 @@ export function crearDemo() {
     PL('20_BLANCO_P8_base_y_nieve', 'blanco A3', 98, 50, 'En cola', 10, [[set8.id, 1, pz('Base de nieve')]], null, null, null, [[2, 50]]),
     PL('09_CAFE_postes_P8', 'café A1', 120, 40, 'En cola', 11, [[set8.id, 1, pz('Postes y patas')]], null, null, null, [[0, 40]]),
   )
+  const RC = (nombre, cantidad, extra = {}) => ({ producto_id: null, nombre, cantidad, modo: 'unidad', gramos: '', horas: '', extras: '', rollo_id: '', piezas: [], precio: '', precio_cat: '', personalizacion: '', ...extra })
+  const COT = (cliente, telefono, estado, dias, renglones, config = {}) => ({ id: uid(), cliente, telefono, estado, renglones, config: { descuento: 0, margen: 60, redondeo: 5, anticipo_pct: 50, ...config }, total: renglones.reduce((s, r) => s + r.cantidad * (+r.precio || +r.precio_cat || 0), 0), creado: new Date(Date.now() - dias * 864e5).toISOString(), actualizado: new Date().toISOString() })
+  d.cotizaciones = [
+    COT('Laura (esferas y llavero)', '33 5555 0101', 'Enviada', 0, [RC('Esfera con nombre', 6, { producto_id: pr('Esfera').id, gramos: 10, horas: 0.75, extras: 5, precio_cat: 95 }), RC('Llavero 8 cm', 1, { gramos: 14, horas: 1.1, extras: 12, precio: 85 })]),
+    COT('Mario (Navidad empresa)', '55 1234 9876', 'Aceptada', 4, [RC('Reno', 12, { producto_id: pr('Reno').id, gramos: 58, horas: 3.4, extras: 8, precio_cat: 120 })], { descuento: 10 }),
+    COT('Sofi', null, 'Rechazada', 9, [RC('Set Grinch mesa del 24', 1, { producto_id: pr('Set Grinch').id, gramos: 340, horas: 22, extras: 30, precio_cat: 450 })]),
+  ]
   const clon = () => structuredClone(d)
   const demora = async v => (await new Promise(r => setTimeout(r, 60)), v)
   const itemPorId = id => d.pedidos.flatMap(p => p.items).find(i => i.id === id)
@@ -175,6 +182,14 @@ export function crearDemo() {
       return demora({ ok: true })
     },
     rolloNuevo: async (_, id) => { const r = rollo_(id), n = { ...r, id: uid(), restante_g: r.peso_g, slot: null, activo: true }; d.rollos.push(n); return demora({ ok: true, id: n.id }) },
+    guardarCotizacion: async (_, q) => {
+      const id = q.id || uid(), i = d.cotizaciones.findIndex(x => x.id === id)
+      const n = { cliente: q.cliente?.trim() || 'Sin nombre', telefono: q.telefono || null, renglones: q.renglones, config: q.config || {}, total: Math.max(num(q.total), 0), estado: q.estado || (i >= 0 ? d.cotizaciones[i].estado : 'Enviada'), id, creado: i >= 0 ? d.cotizaciones[i].creado : new Date().toISOString(), actualizado: new Date().toISOString() }
+      i < 0 ? d.cotizaciones.unshift(n) : (d.cotizaciones[i] = n)
+      return demora({ ok: true, id })
+    },
+    estadoCotizacion: async (_, id, e) => { const x = d.cotizaciones.find(c => c.id === id); if (!x) return demora({ error: 'cotizacion' }); x.estado = e; return demora({ ok: true }) },
+    borrarCotizacion: async (_, id) => { d.cotizaciones = d.cotizaciones.filter(c => c.id !== id); return demora({ ok: true }) },
     pago: async (_, id, pagado) => { ped_(id).pagado = Math.max(pagado, 0); return demora({ ok: true }) },
     guardarAjustes: async (_, a) => { d.ajustes = { ...d.ajustes, ...a }; return demora({ ok: true }) },
   }

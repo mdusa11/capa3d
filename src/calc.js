@@ -173,3 +173,61 @@ export const estadoPago = ped => {
   if (!tot) return { tipo: 'sin', texto: 'Sin precio', deb: 0, tot }
   return deb > 0 ? { tipo: 'debe', texto: `Debe ${mxn(deb)}`, deb, tot } : { tipo: 'pagado', texto: 'Pagado', deb: 0, tot }
 }
+
+// Cotizador
+export const margenObjAj = aj => num(aj?.margen_obj, 60)
+export const redondeoAj = aj => (aj?.redondeo == null ? 5 : num(aj.redondeo))
+export const anticipoAj = aj => (aj?.anticipo_pct == null ? 50 : num(aj.anticipo_pct))
+// Redondea hacia arriba al múltiplo (5 o 10) para no perder margen; 0 = al peso.
+export const redondear = (n, r) => (r > 0 ? Math.ceil(n / r - 1e-9) * r : Math.round(n))
+export const nuevoRenglonCot = () => ({ _k: Math.random(), producto_id: null, nombre: '', cantidad: 1, modo: 'unidad', gramos: '', horas: '', extras: '', rollo_id: '', piezas: [], precio: '', precio_cat: '', personalizacion: '' })
+
+// Gramos y horas de UNA unidad. «placa»: total de la placa ÷ cantidad. Con piezas capturadas: suma por pieza.
+export function unidadCot(r) {
+  const c = Math.max(1, num(r.cantidad, 1))
+  if (r.modo === 'placa') return { gramos: num(r.gramos) / c, horas: num(r.horas) / c }
+  const pz = (r.piezas || []).filter(z => z.gramos !== '' && z.gramos != null || z.horas !== '' && z.horas != null)
+  if (pz.length) return { gramos: pz.reduce((s, z) => s + num(z.gramos) * num(z.cantidad, 1), 0), horas: pz.reduce((s, z) => s + num(z.horas) * num(z.cantidad, 1), 0) }
+  return { gramos: num(r.gramos), horas: num(r.horas) }
+}
+
+export function calcCot(renglones, cfg, aj, rollos) {
+  const margen = Math.min(Math.max(num(cfg.margen, margenObjAj(aj)), 0), 95), red = num(cfg.redondeo, redondeoAj(aj))
+  const lineas = renglones.map(r => {
+    const c = Math.max(1, Math.round(num(r.cantidad, 1))), u = unidadCot(r)
+    const rollo = r.rollo_id && (rollos || []).find(x => x.id === r.rollo_id)
+    const cg = (rollo ? costoGramo(rollo) : null) ?? num(aj.costo_kg) / 1000
+    const costoU = u.gramos * cg + u.horas * num(aj.costo_hora) + num(r.extras)
+    const sugeridoU = costoU > 0 ? redondear(costoU / (1 - margen / 100), red) : 0
+    const manual = r.precio !== '' && r.precio != null, cat = r.precio_cat !== '' && r.precio_cat != null
+    const precioU = manual ? num(r.precio) : cat ? num(r.precio_cat) : sugeridoU
+    return { c, u, costoU, sugeridoU, precioU, origen: manual ? 'manual' : cat ? 'catálogo' : 'sugerido', subtotal: c * precioU, costo: c * costoU, horas: c * u.horas, gramos: c * u.gramos }
+  })
+  const subtotal = lineas.reduce((s, l) => s + l.subtotal, 0), dpct = Math.min(Math.max(num(cfg.descuento), 0), 100)
+  const descuento = subtotal * (dpct / 100), total = subtotal - descuento, costo = lineas.reduce((s, l) => s + l.costo, 0)
+  const horas = lineas.reduce((s, l) => s + l.horas, 0)
+  const apct = Math.min(Math.max(num(cfg.anticipo_pct, anticipoAj(aj)), 0), 100)
+  return { lineas, subtotal, dpct, descuento, total, costo, ganancia: total - costo, margenReal: total > 0 ? ((total - costo) / total) * 100 : null, horas, apct, anticipo: Math.round((total * apct) / 100), margen, red }
+}
+
+// Cuándo podría estar listo: lo que ya hay imprimiendo/en cola + estas horas, con el margen entre placas.
+export function entregaEstimada(datos, horas, ahora = Date.now()) {
+  const margen = datos.ajustes?.margen_placas ?? 40, cadena = cadenaCola(datos.placas, ahora, margen)
+  let ini = ahora
+  if (cadena.length) ini = cadena[cadena.length - 1].fin + margen * 6e4
+  else { const imp = datos.placas.filter(p => p.estado === 'Imprimiendo' && p.inicio); if (imp.length) ini = Math.max(ahora, ...imp.map(p => new Date(p.inicio).getTime() + p.minutos * 6e4 + margen * 6e4)) }
+  return { ini, fin: ini + horas * 36e5 }
+}
+
+export const textoWhatsApp = ({ cliente, renglones, c, entrega, horas }) => {
+  const l = [`Hola${cliente ? ` ${cliente}` : ''}, te paso la cotización:`, '']
+  c.lineas.forEach((x, i) => { const r = renglones[i]; l.push(`• ${x.c} × ${r.nombre || 'Pieza'}${r.personalizacion ? ` (${r.personalizacion})` : ''} — ${mxn(x.precioU)} c/u = ${mxn(x.subtotal)}`) })
+  l.push('')
+  if (c.dpct > 0) l.push(`Subtotal: ${mxn(c.subtotal)}`, `Descuento ${Math.round(c.dpct * 10) / 10}%: −${mxn(c.descuento)}`)
+  l.push(`*Total: ${mxn(c.total)}*`)
+  if (c.apct > 0) l.push(`Anticipo (${Math.round(c.apct)}%): ${mxn(c.anticipo)}`)
+  if (horas > 0) l.push(`Entrega estimada: ${fechaLarga(iso(new Date(entrega)))} (≈ ${fmtDur(horas * 60)} de impresión)`)
+  l.push('', '¡Gracias!')
+  return l.join('\n')
+}
+export const telWhatsApp = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 ? `52${d}` : d }

@@ -9,11 +9,13 @@ import Cola from './Cola'
 import Productos from './Productos'
 import Finanzas from './Finanzas'
 import Filamento from './Filamento'
+import Cotizador from './Cotizador'
 import Ajustes from './Ajustes'
 import { Detalle, Formulario } from './Pedido'
 
 const NAV = [['tablero', 'Tablero'], ['cola', 'Cola'], ['entregas', 'Entregas'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
 const AJ = ['ajustes', 'Ajustes']
+const COT = ['cotizar', 'Cotizar']
 const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
 
@@ -78,6 +80,20 @@ export default function App() {
     }) })) }))
     op(() => api.avancePieza(clave, id, h))
   }
+  const errorOp = e => { e.codigo === 'clave' ? salir() : setAviso(e.message) }
+  const guardarCot = async q => {
+    try { const r = await api.guardarCotizacion(clave, q); await cargar(clave); setAviso('Cotización guardada'); return r.id } catch (e) { errorOp(e); return null }
+  }
+  const convertirCot = async (ped, cotId) => {
+    try {
+      await api.guardarPedido(clave, ped)
+      if (cotId) await api.estadoCotizacion(clave, cotId, 'Aceptada')
+      await cargar(clave); setAviso('Pedido creado desde la cotización'); setVista('tablero'); scrollTo({ top: 0 }); return true
+    } catch (e) { errorOp(e); return false }
+  }
+  const crearProducto = async p => {
+    try { const r = await api.guardarProducto(clave, p); await cargar(clave); setAviso('Producto agregado al catálogo'); return r.id } catch (e) { errorOp(e); return null }
+  }
   const estadoPlaca = async (id, e) => { await op(() => api.estadoPlaca(clave, id, e), e === 'Terminada' ? 'Placa terminada: avance y filamento descontados' : null) }
   const ordenPlacas = ids => {
     setDatos(d => ({ ...d, placas: d.placas.map(p => (ids.includes(p.id) ? { ...p, orden: ids.indexOf(p.id) + 1 } : p)) }))
@@ -91,17 +107,19 @@ export default function App() {
     <div className="app">
       <aside className="lateral">
         <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
-        <nav>{[...NAV, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
+        <nav>{[NAV[0], COT, ...NAV.slice(1), AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
         <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
       </aside>
-      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
+      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} /></button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
       <main className="contenido">
         {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
         {!datos ? <div className="cargando"><span /><span /><span /></div> : (
           <motion.div key={vista} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-            {vista === 'tablero' && <Tablero datos={datos} onAbrir={abrir} onEstado={estado} onNuevo={() => setForm({})} />}
+            {vista === 'tablero' && <Tablero datos={datos} onCotizar={() => setVista('cotizar')} onAbrir={abrir} onEstado={estado} onNuevo={() => setForm({})} />}
             {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={abrir}
               onGuardar={p => op(() => api.guardarPlaca(clave, p), 'Placa guardada')} onBorrar={id => op(() => api.borrarPlaca(clave, id), 'Placa borrada')} />}
+            {vista === 'cotizar' && <Cotizador datos={datos} onGuardar={guardarCot} onConvertir={convertirCot} onCrearProducto={crearProducto} onAjustes={() => setVista('ajustes')} onAviso={setAviso}
+              onEstado={(id, e) => op(() => api.estadoCotizacion(clave, id, e), `Cotización ${e.toLowerCase()}`)} onBorrar={id => op(() => api.borrarCotizacion(clave, id), 'Cotización borrada')} />}
             {vista === 'entregas' && <Entregas datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} />}
             {vista === 'productos' && <Productos datos={datos} onGuardar={p => op(() => api.guardarProducto(clave, p), 'Producto guardado')} onBorrar={id => op(() => api.borrarProducto(clave, id), 'Producto borrado')} />}
             {vista === 'finanzas' && <Finanzas datos={datos} onNuevo={() => setForm({})} />}
