@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { COLOR_PLACA, colorPlaca, avisosFilamento, tienePiezas, cadenaCola, fmtDur, fmtG, fmtHora, indiceItems, fotoDe, nombreRollo, num, pesado } from './calc'
 import { Icon, Modal, Progreso, Vacio, Foto, motion, AnimatePresence } from './ui'
 import Impresora from './Impresora'
+import Mantenimiento from './Mantenimiento'
 import { leer3mf, asignarRollos } from './tresmf'
 import './tresmf.css'
 
@@ -69,7 +70,7 @@ function Filamentos({ placa, rollos, avisos }) {
   )
 }
 
-function Imprimiendo({ p, ahora, idx, rollos, avisos, onEstado, onEditar, onAbrirPedido }) {
+function Imprimiendo({ p, ahora, idx, rollos, avisos, onEstado, onEditar, onDuplicar, onAbrirPedido }) {
   const total = p.minutos * 6e4, ini = new Date(p.inicio).getTime(), fin = ini + total
   const pct = total ? Math.min(100, Math.max(0, ((ahora - ini) / total) * 100)) : 0
   const resta = (fin - ahora) / 6e4
@@ -95,6 +96,7 @@ function Imprimiendo({ p, ahora, idx, rollos, avisos, onEstado, onEditar, onAbri
       <Chips placa={p} idx={idx} onAbrirPedido={onAbrirPedido} />
       <Filamentos placa={p} rollos={rollos} avisos={avisos} />
       <div className="p-bot">
+        <button className="btn" onClick={() => onDuplicar(p)}><Icon n="copiar2" s={18} />Duplicar</button>
         <button className="btn peligro" onClick={() => onEstado(p.id, 'Falló')}><Icon n="x" s={18} />Falló</button>
         <button className="btn primario" onClick={() => onEstado(p.id, 'Terminada')}><Icon n="check" s={18} />Terminó</button>
       </div>
@@ -102,7 +104,7 @@ function Imprimiendo({ p, ahora, idx, rollos, avisos, onEstado, onEditar, onAbri
   )
 }
 
-function Cola({ s, n, total, idx, rollos, avisos, arrastrando, sobre, setArr, setSobre, onSoltar, onMover, onAhora, onEditar, onAbrirPedido }) {
+function Cola({ s, n, total, idx, rollos, avisos, arrastrando, sobre, setArr, setSobre, onSoltar, onMover, onAhora, onEditar, onDuplicar, onAbrirPedido }) {
   const { p, ini, fin } = s
   return (
     <motion.article layout="position" className={`placa en-cola${arrastrando === p.id ? ' arr' : ''}${sobre === p.id && arrastrando !== p.id ? ' sobre' : ''}`}
@@ -129,13 +131,14 @@ function Cola({ s, n, total, idx, rollos, avisos, arrastrando, sobre, setArr, se
         <Filamentos placa={p} rollos={rollos} avisos={avisos} />
         <div className="p-bot" onClick={e => e.stopPropagation()}>
           <button className="btn" onClick={() => onAhora(p)}><Icon n="play" s={16} />Imprimir ahora</button>
+          <button className="btn" onClick={() => onDuplicar(p)}><Icon n="copiar2" s={16} />Duplicar</button>
         </div>
       </div>
     </motion.article>
   )
 }
 
-function Historial({ lista, onEstado, onEditar }) {
+function Historial({ lista, onEstado, onEditar, onDuplicar }) {
   const [abierto, setAbierto] = useState(false)
   return (
     <section className="panel hist">
@@ -152,6 +155,7 @@ function Historial({ lista, onEstado, onEditar }) {
                 <small>{p.fin ? fmtHora(p.fin) : ''} · {fmtDur(p.minutos)} · {num(p.gramos)} g</small>
               </button>
               <button className="btn" onClick={() => onEstado(p.id, 'En cola')}>Volver a cola</button>
+              <button className="btn" onClick={() => onDuplicar(p)}><Icon n="copiar2" s={16} />Duplicar</button>
               {p.estado === 'Falló' && <small className="hist-nota">{p.notas || ''}</small>}
             </li>
           ))}
@@ -295,7 +299,7 @@ function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
   )
 }
 
-export default function ColaVista({ datos, onEstado, onGuardar, onBorrar, onOrden, onAbrirPedido }) {
+export default function ColaVista({ datos, onEstado, onGuardar, onBorrar, onOrden, onDuplicar, onAbrirPedido }) {
   const [ahora, setAhora] = useState(Date.now)
   const [ed, setEd] = useState(null)
   const [arr, setArr] = useState(null)
@@ -336,18 +340,19 @@ export default function ColaVista({ datos, onEstado, onGuardar, onBorrar, onOrde
         <div className="kpi k-tinta"><small>Todo listo hacia</small><b className="kpi-f">{cadena.length ? fmtHora(cadena[cadena.length - 1].fin) : imp.length ? fmtHora(new Date(imp[0].inicio).getTime() + imp[0].minutos * 6e4) : '—'}</b></div>
       </div>
       {avisos.size > 0 && <p className="aviso warn" role="alert">{avisos.size === 1 ? 'Una placa no alcanza' : `${avisos.size} placas no alcanzan`} con el filamento que queda. Revisa las marcadas en la cola o pesa tus rollos en Filamento.</p>}
-      {imp.length > 0 ? imp.map(p => <Imprimiendo key={p.id} p={p} ahora={ahora} idx={idx} rollos={rollos} avisos={avisos.get(p.id)} onEstado={onEstado} onEditar={setEd} onAbrirPedido={onAbrirPedido} />)
+      {imp.length > 0 ? imp.map(p => <Imprimiendo key={p.id} p={p} ahora={ahora} idx={idx} rollos={rollos} avisos={avisos.get(p.id)} onEstado={onEstado} onEditar={setEd} onDuplicar={onDuplicar} onAbrirPedido={onAbrirPedido} />)
         : <p className="aviso">No hay nada imprimiendo. {cadena.length ? 'Pulsa «Imprimir ahora» en la primera placa de la cola.' : ''}</p>}
       <h2 className="sec">Siguientes</h2>
       {cadena.length ? (
         <div className="cola-lista">
           <AnimatePresence initial={false}>
             {cadena.map((s, n) => <Cola key={s.p.id} s={s} n={n} total={cadena.length} idx={idx} rollos={rollos} avisos={avisos.get(s.p.id)} arrastrando={arr} sobre={sobre} setArr={setArr} setSobre={setSobre}
-              onSoltar={soltar} onMover={mover} onAhora={ahoraYa} onEditar={setEd} onAbrirPedido={onAbrirPedido} />)}
+              onSoltar={soltar} onMover={mover} onAhora={ahoraYa} onEditar={setEd} onDuplicar={onDuplicar} onAbrirPedido={onAbrirPedido} />)}
           </AnimatePresence>
         </div>
       ) : <Vacio titulo="Cola vacía" texto="Agrega las placas que vas a laminar y a imprimir, con sus piezas y tiempos." accion={<button className="btn primario" onClick={() => setEd({})}><Icon n="mas" s={18} />Nueva placa</button>} />}
-      {hist.length > 0 && <Historial lista={hist} onEstado={onEstado} onEditar={setEd} />}
+      <Mantenimiento datos={datos} />
+      {hist.length > 0 && <Historial lista={hist} onEstado={onEstado} onEditar={setEd} onDuplicar={onDuplicar} />}
       <AnimatePresence>
         {ed && <FormPlaca key={ed.id || 'nueva'} placa={ed.id ? ed : null} datos={datos} onCerrar={cerrar}
           onGuardar={async p => { if (await onGuardar(p)) cerrar() }}

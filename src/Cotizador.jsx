@@ -3,6 +3,8 @@ import { anticipoAj, calcCot, entregaEstimada, fechaLarga, fmtDur, fmtG, iso, ma
 import { aApi, desdePlantilla } from './Piezas'
 import { ClienteCombo, ProductoCombo } from './Combo'
 import { Icon, Vacio, motion, AnimatePresence } from './ui'
+import Solicitudes from './Solicitudes'
+import { clientePorTelefono, entregaSugerida, fmtDias, solicitudesNuevas } from './extras2'
 
 const ESTADOS_COT = ['Enviada', 'Aceptada', 'Rechazada']
 const CLASE_COT = { Enviada: 'st-ent', Aceptada: 'st-listo', Rechazada: 'st-canc' }
@@ -26,6 +28,12 @@ export function pedidoDesdeCot({ cliente, cliente_id, telefono, renglones, cfg }
     }),
   }
 }
+
+// Renglón del cotizador a partir de un producto del catálogo (gramos, horas, extras, precio y piezas de la plantilla).
+const desdeProducto = (r, p) => (p
+  ? { ...r, producto_id: p.id, nombre: p.nombre, modo: 'unidad', gramos: p.gramos ?? '', horas: p.horas ?? '', extras: p.otros ?? '', precio_cat: p.precio ?? '', precio: '',
+      piezas: (p.piezas || []).map(z => ({ _k: Math.random(), nombre: z.nombre, cantidad: z.cantidad, color: z.color || '', gramos: '', horas: '' })) }
+  : { ...r, producto_id: null, precio_cat: '' })
 
 function PiezasCot({ r, onChange }) {
   const set = (k, campo, v) => onChange(r.piezas.map(z => (z._k === k ? { ...z, [campo]: v } : z)))
@@ -53,9 +61,7 @@ function Renglon({ r, l, productos, rollos, onCambio, onQuitar, onCrearProducto 
   const placa = r.modo === 'placa'
   const elegir = id => {
     const p = productos.find(x => x.id === id)
-    onCambio(p ? { ...r, producto_id: p.id, nombre: p.nombre, modo: 'unidad', gramos: p.gramos ?? '', horas: p.horas ?? '', extras: p.otros ?? '', precio_cat: p.precio ?? '', precio: '',
-      piezas: (p.piezas || []).map(z => ({ _k: Math.random(), nombre: z.nombre, cantidad: z.cantidad, color: z.color || '', gramos: '', horas: '' })) }
-      : { ...r, producto_id: null, precio_cat: '' })
+    onCambio(desdeProducto(r, p))
   }
   const u = unidadCot(r), ganU = l.precioU - l.costoU
   return (
@@ -134,9 +140,11 @@ function Guardadas({ datos, onAbrir, onEstado, onBorrar, onConvertir, onCopiar }
   )
 }
 
-export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConvertir, onCrearProducto, onAjustes, onAviso }) {
+export default function Cotizador({ datos, inicial = 'nueva', onGuardar, onEstado, onBorrar, onConvertir, onEstadoSolicitud, onCrearProducto, onAjustes, onAviso }) {
   const aj = datos.ajustes, rollos = datos.rollos || []
-  const [tab, setTab] = useState('nueva')
+  const [tab, setTab] = useState(inicial)
+  const [solId, setSolId] = useState(null)
+  const nSol = solicitudesNuevas(datos).length
   const [cliente, setCliente] = useState('')
   const [telefono, setTelefono] = useState('')
   const [clienteId, setClienteId] = useState(null)
@@ -146,6 +154,7 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
   const [busy, setBusy] = useState(false)
   const c = useMemo(() => calcCot(renglones, cfg, aj, rollos), [renglones, cfg, aj, rollos])
   const e = useMemo(() => entregaEstimada(datos, c.horas), [datos, c.horas])
+  const sug = useMemo(() => entregaSugerida(datos, renglones.map(r => r.producto_id)), [datos, renglones])
   const texto = textoWhatsApp({ cliente: cliente.trim(), renglones, c, entrega: e.fin, horas: c.horas })
   const falta = !num(aj.costo_kg) || !num(aj.costo_hora)
   const hayRenglones = renglones.some(r => r.nombre.trim() || r.producto_id)
@@ -163,7 +172,14 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
     renglones: renglones.filter(r => r.nombre.trim() || r.producto_id).map(limpiar).map((r, i) => ({ ...r, precio_unitario: c.lineas[i]?.precioU, costo_unitario: Math.round((c.lineas[i]?.costoU || 0) * 100) / 100 })),
   })
   const guardar = async () => { setBusy(true); const id = await onGuardar(payload()); if (id) setEditId(id); setBusy(false) }
-  const limpiarTodo = () => { setCliente(''); setClienteId(null); setTelefono(''); setRenglones([nuevoRenglonCot()]); setCfg(cfgInicial(aj)); setEditId(null) }
+  const limpiarTodo = () => { setSolId(null); setCliente(''); setClienteId(null); setTelefono(''); setRenglones([nuevoRenglonCot()]); setCfg(cfgInicial(aj)); setEditId(null) }
+  // Carga el carrito del catálogo como cotización: el panel pone los precios del catálogo. El cliente se liga por teléfono si ya existe.
+  const desdeSolicitud = s => {
+    const cli = clientePorTelefono(datos.clientes, s.telefono)
+    setCliente(cli?.nombre || s.nombre || ''); setClienteId(cli?.id || null); setTelefono(s.telefono || '')
+    setRenglones(s.renglones.map(x => { const p = datos.productos.find(q => q.id === x.producto_id); return { ...desdeProducto({ ...nuevoRenglonCot(), nombre: x.nombre }, p), cantidad: x.cantidad, personalizacion: x.personalizacion || '' } }))
+    setCfg(cfgInicial(aj)); setEditId(null); setSolId(s.id); setTab('nueva'); scrollTo({ top: 0 })
+  }
   const abrir = q => {
     setCliente(q.cliente === 'Sin nombre' ? '' : q.cliente); setClienteId(q.cliente_id || null); setTelefono(q.telefono || ''); setRenglones(q.renglones.length ? q.renglones.map(aRenglon) : [nuevoRenglonCot()])
     setCfg({ ...cfgInicial(aj), ...Object.fromEntries(Object.entries(q.config || {}).map(([k, v]) => [k, String(v)])), descuento: q.config?.descuento ? String(q.config.descuento) : '' })
@@ -180,7 +196,7 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
     if (!ped.items.length) return
     let id = q?.id
     if (!q) { setBusy(true); id = await onGuardar(payload()); setBusy(false); if (!id) return }
-    if (await onConvertir(ped, id)) limpiarTodo()
+    if (await onConvertir(ped, id, solId)) limpiarTodo()
   }
 
   return (
@@ -190,9 +206,10 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
         <div className="seg" role="tablist" aria-label="Vista">
           <button role="tab" aria-selected={tab === 'nueva'} className={tab === 'nueva' ? 'on' : ''} onClick={() => setTab('nueva')}>{editId ? 'Editando' : 'Nueva'}</button>
           <button role="tab" aria-selected={tab === 'guardadas'} className={tab === 'guardadas' ? 'on' : ''} onClick={() => setTab('guardadas')}>Guardadas ({(datos.cotizaciones || []).length})</button>
+          <button role="tab" aria-selected={tab === 'solicitudes'} className={tab === 'solicitudes' ? 'on' : ''} onClick={() => setTab('solicitudes')}>Solicitudes{nSol > 0 && <em className="cuenta">{nSol}</em>}</button>
         </div>
       </div>
-      {tab === 'guardadas' ? (
+      {tab === 'solicitudes' ? <Solicitudes datos={datos} onConvertir={desdeSolicitud} onEstado={onEstadoSolicitud} /> : tab === 'guardadas' ? (
         <Guardadas datos={datos} onAbrir={abrir} onEstado={onEstado} onConvertir={convertir} onCopiar={q => copiarTexto(textoDe(q))}
           onBorrar={q => { if (confirm(`¿Borrar la cotización de «${q.cliente}»?`)) onBorrar(q.id) }} />
       ) : (
@@ -204,6 +221,7 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
                 <button className="btn" onClick={onAjustes}>Ir a Ajustes</button>
               </p>
             )}
+            {solId && <p className="aviso" role="status">Armando el pedido de una solicitud del catálogo: revisa precios, cantidades y personalización, y pulsa «Convertir en pedido». <button className="link" onClick={limpiarTodo}>Cancelar</button></p>}
             <section className="panel form">
               <div className="dos">
                 <ClienteCombo datos={datos} etiqueta="Cliente (opcional)" texto={cliente} clienteId={clienteId} placeholder="Para el saludo y el guardado" onCambio={c => { setCliente(c.cliente); setClienteId(c.cliente_id); if (c.tel && !telefono) setTelefono(c.tel) }} />
@@ -241,6 +259,12 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
                 <span><small>Podría estar listo</small><b>{c.horas > 0 ? fechaLarga(iso(new Date(e.fin))) : '—'}</b></span>
               </div>
               <small>Cuenta lo que ya hay imprimiendo y en cola, con {aj.margen_placas ?? 40} min entre placas.</small>
+              {sug && (
+                <div className="cot-tiempo cot-sug">
+                  <span><small>Según tus entregas reales</small><b>{fechaLarga(sug.fecha)}</b></span>
+                  <span><small>Mediana {sug.propios ? 'de estos productos' : 'general'} + cola</small><b>{fmtDias(sug.mediana)} + {fmtDias(sug.cola)}</b></span>
+                </div>
+              )}
             </section>
             <section className="panel">
               <h3>Mensaje para el cliente</h3>

@@ -18,6 +18,7 @@ import { Sesion } from './ctx'
 import { Detalle, Formulario } from './Pedido'
 import Avisos from './Avisos'
 import Etiquetas from './Etiquetas'
+import { solicitudesNuevas } from './extras2'
 
 const NAV = [['hoy', 'Hoy'], ['tablero', 'Tablero'], ['cola', 'Cola'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
 const ENT = ['entregas', 'Entregas']
@@ -35,6 +36,8 @@ export default function App() {
   // #vista abre esa vista (lo usan los avisos al tocarlos; en demo, cualquier hash).
   const [vista, setVista] = useState(() => { const h = location.hash.slice(1); return (DEMO || VISTAS.has(h)) && h ? h : 'hoy' })
   const [etiquetas, setEtiquetas] = useState(null)
+  const [cotTab, setCotTab] = useState('nueva')
+  useEffect(() => { if (vista !== 'cotizar') setCotTab('nueva') }, [vista])
   useEffect(() => {
     const f = e => { if (e.data?.tipo === 'vista' && VISTAS.has(e.data.vista)) { setDetalle(null); setVista(e.data.vista) } }
     navigator.serviceWorker?.addEventListener('message', f)
@@ -115,13 +118,24 @@ export default function App() {
   const guardarCot = async q => {
     try { const r = await api.guardarCotizacion(clave, q); await cargar(clave); setAviso('Cotización guardada'); return r.id } catch (e) { errorOp(e); return null }
   }
-  const convertirCot = async (ped, cotId) => {
+  const convertirCot = async (ped, cotId, solId) => {
     try {
+      // Solicitud del catálogo: si el cliente aún no existe, se da de alta con su nombre y teléfono.
+      if (solId && !ped.cliente_id && (ped.cliente !== 'Sin nombre' || ped.telefono)) ped = { ...ped, cliente_id: (await api.guardarCliente(clave, { nombre: ped.cliente === 'Sin nombre' ? ped.telefono : ped.cliente, telefono: ped.telefono })).id }
       await api.guardarPedido(clave, ped)
       if (cotId) await api.estadoCotizacion(clave, cotId, 'Aceptada')
+      if (solId) await api.estadoSolicitud(clave, solId, 'Convertida')
       await cargar(clave); setAviso('Pedido creado desde la cotización'); setVista('tablero'); scrollTo({ top: 0 }); return true
     } catch (e) { errorOp(e); return false }
   }
+  const duplicar = p => {
+    setDetalle(null)
+    setForm({ duplicado: true, cliente: p.cliente, cliente_id: p.cliente_id, telefono: p.telefono, estado: 'Pendiente', entrega: null, anticipo: 0, pagado: 0, notas: null,
+      items: p.items.map(i => ({ producto_id: i.producto_id, producto: i.producto, cantidad: i.cantidad, personalizacion: i.personalizacion, precio_unitario: i.precio_unitario, hechas: 0,
+        piezas: (i.piezas || []).map(z => ({ nombre: z.nombre, cantidad: z.cantidad, color: z.color, hechas: 0 })) })) })
+  }
+  const duplicarPlaca = p => op(() => api.guardarPlaca(clave, { nombre: p.nombre, colores: p.colores, minutos: p.minutos, gramos: p.gramos, notas: p.notas,
+    items: p.items.map(({ item_id, pieza_id, cantidad }) => ({ item_id, pieza_id, cantidad })), filamentos: (p.filamentos || []).map(({ rollo_id, gramos }) => ({ rollo_id, gramos })) }), 'Placa duplicada: quedó al final de la cola')
   const crearProducto = async p => {
     try { const r = await api.guardarProducto(clave, p); await cargar(clave); setAviso('Producto agregado al catálogo'); return r.id } catch (e) { errorOp(e); return null }
   }
@@ -132,6 +146,7 @@ export default function App() {
   }
 
   if (!clave) return <Login onEntrar={entrar} />
+  const nSol = solicitudesNuevas(datos || {}).length
   const sesion = { clave, op, aviso: setAviso, recargar: () => cargar(clave) }
   const ped = datos && detalle ? datos.pedidos.find(p => p.id === detalle) : null
 
@@ -141,19 +156,19 @@ export default function App() {
     <div className="app">
       <aside className="lateral">
         <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
-        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3), CLI, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
+        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3), CLI, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)} aria-description={k === 'cotizar' && nSol > 0 ? `${nSol} solicitudes nuevas` : undefined}><Icon n={k} />{t}{k === 'cotizar' && nSol > 0 && <em className="cuenta" aria-hidden="true">{nSol}</em>}</button>)}</nav>
         <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
       </aside>
-      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'clientes' ? ' on' : ''}`} onClick={() => setVista('clientes')} aria-label="Clientes" aria-current={vista === 'clientes' ? 'page' : undefined}><Icon n="clientes" s={22} /></button><button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} /></button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
+      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'clientes' ? ' on' : ''}`} onClick={() => setVista('clientes')} aria-label="Clientes" aria-current={vista === 'clientes' ? 'page' : undefined}><Icon n="clientes" s={22} /></button><button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-description={nSol > 0 ? `${nSol} solicitudes nuevas` : undefined} aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} />{nSol > 0 && <em className="cuenta cuenta-ico" aria-hidden="true">{nSol}</em>}</button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
       <main className="contenido">
         {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
         {!datos ? <Esqueleto /> : (
           <motion.div key={vista} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-            {vista === 'hoy' && <Hoy datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} onCotizar={() => setVista('cotizar')} onVista={setVista} onAjustes={() => setVista('ajustes')} />}
+            {vista === 'hoy' && <Hoy datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} onCotizar={() => setVista('cotizar')} onSolicitudes={() => { setCotTab('solicitudes'); setVista('cotizar') }} onVista={setVista} onAjustes={() => setVista('ajustes')} />}
             {vista === 'tablero' && <Tablero datos={datos} onCotizar={() => setVista('cotizar')} onAbrir={abrir} onEstado={estado} onNuevo={() => setForm({})} onEtiquetas={() => setEtiquetas(datos.pedidos.filter(p => p.estado === 'Listo'))} />}
-            {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={abrir}
+            {vista === 'cola' && <Cola datos={datos} onEstado={estadoPlaca} onOrden={ordenPlacas} onAbrirPedido={abrir} onDuplicar={duplicarPlaca}
               onGuardar={p => op(() => api.guardarPlaca(clave, p), 'Placa guardada')} onBorrar={id => op(() => api.borrarPlaca(clave, id), 'Placa borrada')} />}
-            {vista === 'cotizar' && <Cotizador datos={datos} onGuardar={guardarCot} onConvertir={convertirCot} onCrearProducto={crearProducto} onAjustes={() => setVista('ajustes')} onAviso={setAviso}
+            {vista === 'cotizar' && <Cotizador datos={datos} inicial={cotTab} onEstadoSolicitud={(id, e) => op(() => api.estadoSolicitud(clave, id, e), e === 'Descartada' ? 'Solicitud descartada' : 'Solicitud de nuevo en nuevas')} onGuardar={guardarCot} onConvertir={convertirCot} onCrearProducto={crearProducto} onAjustes={() => setVista('ajustes')} onAviso={setAviso}
               onEstado={(id, e) => op(() => api.estadoCotizacion(clave, id, e), `Cotización ${e.toLowerCase()}`)} onBorrar={id => op(() => api.borrarCotizacion(clave, id), 'Cotización borrada')} />}
             {vista === 'entregas' && <Entregas datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} />}
             {vista === 'productos' && <Productos datos={datos} onGuardar={p => op(() => api.guardarProducto(clave, p), 'Producto guardado')} onBorrar={id => op(() => api.borrarProducto(clave, id), 'Producto borrado')} />}
@@ -170,9 +185,9 @@ export default function App() {
       <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k || (k === 'hoy' && vista === 'entregas') ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
       <AnimatePresence>
         {etiquetas && <Etiquetas key="etq" peds={etiquetas} onCerrar={() => setEtiquetas(null)} />}
-        {ped && !form && !etiquetas && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCondonar={condonar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)} onEtiqueta={p => setEtiquetas([p])}
+        {ped && !form && !etiquetas && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCondonar={condonar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)} onDuplicar={duplicar} onEtiqueta={p => setEtiquetas([p])}
           onBorrar={async p => { if (confirm(`¿Borrar el pedido de «${p.cliente}»? No se puede deshacer.`)) { setDetalle(null); await op(() => api.borrarPedido(clave, p.id), 'Pedido borrado') } }} />}
-        {form && <Formulario key="form" ped={form.id ? form : null} datos={datos} onCerrar={() => setForm(null)}
+        {form && <Formulario key="form" ped={form.id || form.duplicado ? form : null} datos={datos} onCerrar={() => setForm(null)}
           onGuardar={async p => { if (await op(() => api.guardarPedido(clave, p), 'Pedido guardado')) setForm(null) }} />}
       </AnimatePresence>
       <AnimatePresence>

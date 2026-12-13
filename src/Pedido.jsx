@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ESTADOS, COLOR, COLOR_PLACA, avance, avanceItem, tienePiezas, estadoPago, totalPedido, costoPedido, num, mxn, fechaLarga, fotoDe, placasDeItem } from './calc'
 import { Icon, Modal, Estado, Alerta, Progreso, Foto } from './ui'
 import { PiezasEditor, aApi, aForm, desdePlantilla, piezaNueva } from './Piezas'
@@ -9,6 +9,7 @@ import { FORMAS } from './negocio'
 import { ListaPagos, Seguimiento } from './Extras'
 import { GaleriaPedido } from './Galeria'
 import { ClienteCombo, ProductoCombo } from './Combo'
+import { entregaSugerida } from './extras2'
 
 function Pagado({ ped, onPago }) {
   const [ed, setEd] = useState(false), [v, setV] = useState('')
@@ -78,7 +79,7 @@ function Piezas({ i, placas, onAvancePieza }) {
   )
 }
 
-export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvancePieza, onEditar, onBorrar, onPago, onCondonar, onEtiqueta }) {
+export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvancePieza, onEditar, onBorrar, onPago, onCondonar, onEtiqueta, onDuplicar }) {
   const av = avance(ped), tot = totalPedido(ped), cost = costoPedido(ped, datos.productos, datos.ajustes)
   return (
     <Modal titulo={ped.cliente} onClose={onCerrar} ancho={620}>
@@ -128,6 +129,7 @@ export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvan
       <div className="form-pie">
         <button className="btn peligro" onClick={() => onBorrar(ped)}><Icon n="basura" s={18} />Borrar</button>
         <span className="esp" />
+        {onDuplicar && <button className="btn" onClick={() => onDuplicar(ped)}><Icon n="copiar2" s={18} />Duplicar</button>}
         {onEtiqueta && <button className="btn" onClick={() => onEtiqueta(ped)}><Icon n="etiqueta" s={18} />Etiqueta</button>}
         <button className="btn primario" onClick={() => onEditar(ped)}><Icon n="editar" s={18} />Editar</button>
       </div>
@@ -139,7 +141,7 @@ const nuevoItem = () => ({ _k: Math.random(), producto: '', producto_id: null, c
 const toForm = p => ({
   cliente: p?.cliente || '', cliente_id: p?.cliente_id || null, telefono: p?.telefono || '', entrega: p?.entrega || '', estado: p?.estado || 'Pendiente',
   anticipo: p?.anticipo ?? '', pagado: p?.pagado ?? '', notas: p?.notas || '',
-  items: p?.items?.length ? p.items.map(i => ({ ...i, _k: i.id, personalizacion: i.personalizacion || '', precio_unitario: i.precio_unitario ?? '', piezas: aForm(i.piezas) })) : [nuevoItem()],
+  items: p?.items?.length ? p.items.map(i => ({ ...i, _k: i.id || Math.random(), personalizacion: i.personalizacion || '', precio_unitario: i.precio_unitario ?? '', piezas: aForm(i.piezas) })) : [nuevoItem()],
 })
 
 export function Formulario({ ped, datos, onGuardar, onCerrar }) {
@@ -152,6 +154,7 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
     setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, producto_id: p ? p.id : null, producto: p ? p.nombre : i.producto, precio_unitario: p && p.precio != null ? p.precio : i.precio_unitario, piezas: p?.piezas?.length && !i.piezas.some(z => z.id) ? desdePlantilla(p, i.cantidad) : i.piezas } : i)) })
   }
   const total = f.items.reduce((s, i) => s + num(i.cantidad) * num(i.precio_unitario), 0)
+  const sug = useMemo(() => entregaSugerida(datos, f.items.map(i => i.producto_id)), [datos, f.items])
   const guardar = async e => {
     e.preventDefault(); setBusy(true)
     await onGuardar({
@@ -165,12 +168,14 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
     setBusy(false)
   }
   return (
-    <Modal titulo={ped?.id ? 'Editar pedido' : 'Nuevo pedido'} onClose={onCerrar} ancho={720}>
+    <Modal titulo={ped?.id ? 'Editar pedido' : ped?.duplicado ? 'Duplicar pedido' : 'Nuevo pedido'} onClose={onCerrar} ancho={720}>
       <form onSubmit={guardar} className="form">
         <div className="dos">
           <ClienteCombo datos={datos} texto={f.cliente} clienteId={f.cliente_id} requerido autoFocus onCambio={c => setF(x => ({ ...x, cliente: c.cliente, cliente_id: c.cliente_id, telefono: c.tel && !x.telefono ? c.tel : x.telefono }))} />
           <label>Teléfono (opcional)<input type="tel" maxLength={40} value={f.telefono} onChange={set('telefono')} /></label>
-          <label>Fecha de entrega<input type="date" value={f.entrega} onChange={set('entrega')} /></label>
+          <label>Fecha de entrega<input type="date" value={f.entrega} onChange={set('entrega')} />
+            {sug && f.entrega !== sug.fecha && <small>Sugerida: {fechaLarga(sug.fecha)} (según tus entregas y la cola). <button type="button" className="link" onClick={() => setF(x => ({ ...x, entrega: sug.fecha }))}>Usar</button></small>}
+          </label>
           <label>Estado<select value={f.estado} onChange={set('estado')}>{ESTADOS.map(e => <option key={e}>{e}</option>)}</select></label>
           <label>Anticipo (MXN)<input type="number" min="0" step="any" inputMode="decimal" value={f.anticipo} onChange={set('anticipo')} /></label>
           <label>Pagado (MXN)<input type="number" min="0" step="any" inputMode="decimal" value={f.pagado} onChange={set('pagado')} /><small>Total que ya te pagó hasta hoy</small></label>

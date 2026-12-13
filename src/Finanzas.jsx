@@ -6,6 +6,7 @@ import { Barras } from './barras'
 import Gastos from './Gastos'
 import Exportar from './Exportar'
 import { negocioMeses } from './negocio'
+import Tiempos from './Tiempos'
 
 const corto = n => (Math.abs(n) >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n)))
 
@@ -165,15 +166,15 @@ export default function Finanzas({ datos, onNuevo }) {
   return (
     <div>
       <div className="enc">
-        <div><h1>Finanzas</h1><p className="sub">{tab === 'resumen' ? 'Sin contar pedidos cancelados' : 'Lo que gastas para sacar los pedidos'}</p></div>
+        <div><h1>Finanzas</h1><p className="sub">{tab === 'resumen' ? 'Sin contar pedidos cancelados' : tab === 'tiempos' ? 'Cuántos días tardas en entregar de verdad' : 'Lo que gastas para sacar los pedidos'}</p></div>
         <div className="enc-acc">
           <div className="seg" role="tablist" aria-label="Sección">
-            {[['resumen', 'Resumen'], ['gastos', 'Gastos']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
+            {[['resumen', 'Resumen'], ['gastos', 'Gastos'], ['tiempos', 'Tiempos']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
           </div>
           <button className="btn" onClick={() => setExp(true)}><Icon n="bajar" s={18} />Exportar</button>
         </div>
       </div>
-      {tab === 'gastos' ? <Gastos datos={datos} /> : <Resumen datos={datos} onNuevo={onNuevo} />}
+      {tab === 'gastos' ? <Gastos datos={datos} /> : tab === 'tiempos' ? <Tiempos datos={datos} /> : <Resumen datos={datos} onNuevo={onNuevo} />}
       {exp && <Exportar datos={datos} onCerrar={() => setExp(false)} />}
     </div>
   )

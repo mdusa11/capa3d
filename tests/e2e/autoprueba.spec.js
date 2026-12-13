@@ -25,6 +25,7 @@ test.describe('el chequeo de maquetación detecta los bugs conocidos', () => {
 
   test('texto del mismo color que el fondo y desborde horizontal de la página', async ({ page }) => {
     await abrirApp(page)
+    await page.waitForTimeout(500) // la vista entra con un fundido de 0.25 s: mientras dura, el chequeo ignora el texto (opacidad < 0.6) y el test era intermitente
     await page.addStyleTag({ content: 'h1 { color: var(--fondo) !important; } .contenido { min-width: 2000px; }' })
     const p = (await revisaMaquetacion(page, { donde: 'roto' })).join('\n')
     expect(p).toMatch(/contraste-ilegible/)

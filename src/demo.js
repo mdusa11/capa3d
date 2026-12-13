@@ -1,4 +1,5 @@
 import { iso, num, hechasDePiezas, tienePiezas } from './calc'
+import { horasImpresora } from './extras2'
 
 const dia = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d) }
 const uid = () => crypto.randomUUID()
@@ -28,7 +29,7 @@ export function crearDemo() {
   const ped = (cliente, entrega, estado, items, pagado = 0, anticipo = 0, notas = null, telefono = null) =>
     ({ id: uid(), cliente, telefono, entrega, estado, anticipo, pagado, notas, creado: new Date(entrega ? Math.min(Date.now(), new Date(entrega.replace(/-/g, '/')).getTime() - 6 * 864e5) : Date.now()).toISOString(), items })
   const d = {
-    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150, margen_obj: 60, redondeo: 5, anticipo_pct: 50, catalogo_activo: true, whatsapp_negocio: '', catalogo_titulo: 'Catálogo Capa 3D', catalogo_intro: 'Impresión 3D personalizada. Elige, ponle tu nombre y te lo hacemos.', instagram: '' },
+    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150, margen_obj: 60, redondeo: 5, anticipo_pct: 50, catalogo_activo: true, whatsapp_negocio: '', catalogo_titulo: 'Catálogo Capa 3D', catalogo_intro: 'Impresión 3D personalizada. Elige, ponle tu nombre y te lo hacemos.', instagram: '', horas_iniciales: 180 },
     productos,
     pedidos: [
       ped('Pedido 1 - Valeria', dia(-1), 'Imprimiendo', [I('Reno', 3, 3), I('Jengibre', 3, 3), I('Santa', 3, 2), I('Muñeco', 3, 3), I('Oso', 3, 1)], 600, 300, 'Demo: todas las piezas casi listas', '33 1234 5678'),
@@ -56,6 +57,10 @@ export function crearDemo() {
     p.cliente_id = m ? d.clientes.find(c => c.nombre === m[1])?.id || null : null
     p.token_seguimiento = `demo-${k + 1}`
     p.condonado = 0
+    // Días reales de entrega de los pedidos entregados (inventados); el 13 queda como aproximado.
+    const dias = { 3: 5.5, 9: 7, 10: 4, 12: 6.5, 13: 5 }[k + 1]
+    p.entregado_en = dias ? new Date(new Date(p.creado).getTime() + dias * 864e5).toISOString() : null
+    p.entregado_aprox = k + 1 === 13
   })
   const hace = n => new Date(Date.now() - n * 864e5 - 36e5).toISOString()
   const pg = (n, lista) => lista.map(([dias, monto, forma = 'Efectivo', nota = null]) => ({ id: uid(), pedido_id: d.pedidos[n - 1].id, monto, fecha: hace(dias), forma, nota }))
@@ -111,6 +116,25 @@ export function crearDemo() {
     COT('Mario (Navidad empresa)', '55 1234 9876', 'Aceptada', 4, [RC('Reno', 12, { producto_id: pr('Reno').id, gramos: 58, horas: 3.4, extras: 8, precio_cat: 120 })], { descuento: 10 }),
     COT('Sofi', null, 'Rechazada', 9, [RC('Set Grinch mesa del 24', 1, { producto_id: pr('Set Grinch').id, gramos: 340, horas: 22, extras: 30, precio_cat: 450 })]),
   ]
+  const SO = (nombre, telefono, estado, horas, renglones) => ({ id: uid(), nombre, telefono, acepta: true, estado, renglones: renglones.map(([n, cantidad, personalizacion = null]) => ({ producto_id: pr(n).id, nombre: pr(n).nombre, cantidad, personalizacion })), creado: new Date(Date.now() - horas * 36e5).toISOString(), actualizado: new Date(Date.now() - horas * 36e5).toISOString() })
+  d.solicitudes = [
+    SO('Fernanda Ruiz', '33 5555 0188', 'Nueva', 1.5, [['Reno', 6, 'Ana, Beto, Caro, Dani, Eli, Fer'], ['Esfera', 2, 'Mamá y Papá']]),
+    SO('Hugo', '33 5555 0177', 'Nueva', 5, [['Santa', 2]]),
+    SO(null, '55 5555 0199', 'Nueva', 20, [['Set Grinch', 1, 'Con letrero «Feliz Navidad»']]),
+    SO('Pau Lemus', '33 5555 0166', 'Convertida', 70, [['Muñeco', 3]]),
+    SO('Roberto', '33 5555 0123', 'Descartada', 96, [['Esfera', 1]]),
+  ]
+  d.metas = [
+    { id: uid(), nombre: 'Navidad 2026: renos', producto_id: pr('Reno').id, categoria: null, unidades: 30, inicio: dia(-60), fin: dia(20), activa: true, creado: hace(60) },
+    { id: uid(), nombre: 'Navidad 2026: todo lo navideño', producto_id: null, categoria: 'Navidad', unidades: 80, inicio: dia(-60), fin: dia(20), activa: true, creado: hace(60) },
+    { id: uid(), nombre: 'Esferas con nombre de diciembre', producto_id: pr('Esfera').id, categoria: null, unidades: 25, inicio: dia(-20), fin: dia(10), activa: true, creado: hace(20) },
+    { id: uid(), nombre: 'Meta de verano (pausada)', producto_id: null, categoria: 'Personalizados', unidades: 40, inicio: dia(-200), fin: dia(-120), activa: false, creado: hace(200) },
+  ]
+  d.mant_tareas = [['Limpieza de cama', 50, 14], ['Engrasar ejes', 200, 90], ['Limpieza de boquilla/hotend', 100, 30], ['Cambio de boquilla', 500, null], ['Calibración', null, 30], ['Revisión de banda', 250, 90], ['Cambio de PTFE', 1000, 365]]
+    .map(([tipo, cada_horas, cada_dias]) => ({ tipo, cada_horas, cada_dias, activa: true, creado: new Date(Date.now() - 100 * 864e5).toISOString() }))
+  const MT = (dias, tipo, horas, nota = null) => ({ id: uid(), fecha: dia(-dias), tipo, nota, horas, creado: hace(dias) })
+  d.mantenimiento = [MT(3, 'Calibración', 181, 'Calibración completa tras cambiar de filamento'), MT(10, 'Limpieza de boquilla/hotend', 170), MT(20, 'Limpieza de cama', 120, 'Alcohol isopropílico'),
+    MT(30, 'Engrasar ejes', 10, 'Grasa del kit de la A1'), MT(60, 'Cambio de boquilla', 90, 'Boquilla de acero endurecido'), MT(75, 'Limpieza de cama', 60), MT(95, 'Engrasar ejes', 0, 'Primera vez')]
   const clon = () => structuredClone(d)
   const demora = async v => (await new Promise(r => setTimeout(r, 60)), v)
   const itemPorId = id => d.pedidos.flatMap(p => p.items).find(i => i.id === id)
@@ -130,6 +154,8 @@ export function crearDemo() {
   const devolver = pl => (pl.filamentos || []).forEach(f => { const r = rollo_(f.rollo_id); r && r.restante_g != null && (r.restante_g += f.aplicado); f.aplicado = 0 })
   const descontar = pl => (pl.filamentos || []).forEach(f => { const r = rollo_(f.rollo_id); if (r && r.restante_g != null) { f.aplicado = Math.min(f.gramos, r.restante_g); r.restante_g -= f.aplicado } })
   const ped_ = id => d.pedidos.find(p => p.id === id)
+  // Igual que el trigger del servidor: al pasar a Entregado guarda la fecha; al salir de Entregado la quita.
+  const entregar = (p, e, antes = p.estado) => { if (e === 'Entregado') { if (antes !== 'Entregado') { p.entregado_en = new Date().toISOString(); p.entregado_aprox = false } } else { p.entregado_en = null; p.entregado_aprox = false } }
   const sincPago = p => { p.pagado = Math.round(d.pagos.filter(g => g.pedido_id === p.id).reduce((s, g) => s + g.monto, 0) * 100) / 100 }
   // Igual que fijar_pagado del servidor: agrega la diferencia como pago o recorta los más recientes.
   const fijarPago = (p, total, forma, nota) => {
@@ -205,7 +231,8 @@ export function crearDemo() {
       const vivas = new Set(items.flatMap(i => i.piezas.map(z => z.id)))
       d.placas.forEach(pl => (pl.items = pl.items.filter(r => !r.pieza_id || vivas.has(r.pieza_id))))
       const ant = ped_(id)
-      const nuevo = { condonado: 0, ...p, id, cliente_id: 'cliente_id' in p ? p.cliente_id || null : ant?.cliente_id || null, creado: ant?.creado || new Date().toISOString(), items, token_seguimiento: ant?.token_seguimiento || uid(), pagado: ant?.pagado || 0, ...(ant ? { condonado: ant.condonado } : {}) }
+      const nuevo = { condonado: 0, entregado_en: null, entregado_aprox: false, ...p, id, cliente_id: 'cliente_id' in p ? p.cliente_id || null : ant?.cliente_id || null, creado: ant?.creado || new Date().toISOString(), items, token_seguimiento: ant?.token_seguimiento || uid(), pagado: ant?.pagado || 0, ...(ant ? { condonado: ant.condonado } : {}) }
+      if (ant) { nuevo.entregado_en = ant.entregado_en; nuevo.entregado_aprox = ant.entregado_aprox; entregar(nuevo, nuevo.estado, ant.estado) } else entregar(nuevo, nuevo.estado, 'Pendiente')
       const i = d.pedidos.findIndex(x => x.id === id)
       i < 0 ? d.pedidos.push(nuevo) : (d.pedidos[i] = nuevo)
       if ('pagado' in p) fijarPago(nuevo, num(p.pagado), 'Otro', ant ? 'Ajuste del total pagado' : 'Al crear el pedido')
@@ -238,7 +265,34 @@ export function crearDemo() {
       return demora({ ok: true })
     },
     ordenPlacas: async (_, ids) => { ids.forEach((id, n) => { const x = d.placas.find(p => p.id === id); x && (x.orden = n + 1) }); return demora({ ok: true }) },
-    estadoPedido: async (_, id, e) => { ped_(id).estado = e; return demora({ ok: true }) },
+    estadoPedido: async (_, id, e) => { const p = ped_(id); entregar(p, e); p.estado = e; return demora({ ok: true }) },
+    estadoSolicitud: async (_, id, e) => { const x = d.solicitudes.find(s => s.id === id); if (!x) return demora({ error: 'solicitud' }); x.estado = e; x.actualizado = new Date().toISOString(); return demora({ ok: true }) },
+    guardarMeta: async (_, m) => {
+      const id = m.id || uid(), producto_id = d.productos.some(p => p.id === m.producto_id) ? m.producto_id : null, categoria = producto_id ? null : m.categoria?.trim() || null
+      if (!m.nombre?.trim()) return demora({ error: 'nombre' })
+      if (!producto_id && !categoria || num(m.unidades) < 1 || !m.inicio || !m.fin || m.fin < m.inicio) return demora({ error: 'meta' })
+      const n = { id, nombre: m.nombre.trim(), producto_id, categoria, unidades: Math.round(num(m.unidades)), inicio: m.inicio, fin: m.fin, activa: m.activa !== false, creado: d.metas.find(x => x.id === id)?.creado || new Date().toISOString() }
+      const i = d.metas.findIndex(x => x.id === id)
+      i < 0 ? d.metas.push(n) : (d.metas[i] = n)
+      return demora({ ok: true, id })
+    },
+    borrarMeta: async (_, id) => { d.metas = d.metas.filter(m => m.id !== id); return demora({ ok: true }) },
+    guardarMant: async (_, m) => {
+      if (!d.mant_tareas.some(t => t.tipo === m.tipo) && m.tipo !== 'Otro') return demora({ error: 'tipo' })
+      const id = m.id || uid(), i = d.mantenimiento.findIndex(x => x.id === id)
+      const n = { id, fecha: m.fecha || iso(new Date()), tipo: m.tipo, nota: m.nota?.trim() || null, horas: m.horas != null ? Math.max(num(m.horas), 0) : horasImpresora(d), creado: i >= 0 ? d.mantenimiento[i].creado : new Date().toISOString() }
+      i < 0 ? d.mantenimiento.unshift(n) : (d.mantenimiento[i] = n)
+      return demora({ ok: true, id })
+    },
+    borrarMant: async (_, id) => { d.mantenimiento = d.mantenimiento.filter(m => m.id !== id); return demora({ ok: true }) },
+    guardarMantTarea: async (_, t) => {
+      const x = d.mant_tareas.find(q => q.tipo === t.tipo)
+      if (!x) return demora({ error: 'tipo' })
+      const h = t.cada_horas === '' || t.cada_horas == null ? null : num(t.cada_horas), dd = t.cada_dias === '' || t.cada_dias == null ? null : Math.round(num(t.cada_dias))
+      if (h == null && dd == null || h != null && h <= 0 || dd != null && dd <= 0) return demora({ error: 'intervalo' })
+      Object.assign(x, { cada_horas: h, cada_dias: dd, activa: t.activa ?? x.activa })
+      return demora({ ok: true })
+    },
     avancePieza: async (_, id, h) => {
       const z = piezaPorId(id)
       if (!z) return demora({ error: 'pieza' })

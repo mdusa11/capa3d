@@ -31,6 +31,10 @@ const MSG = {
   galeria_llena: 'Ya hay 24 fotos públicas. Oculta o borra alguna.',
   galeria_pedido: 'Un pedido admite hasta 4 fotos',
   suscripcion: 'El navegador no dio una suscripción válida',
+  solicitud: 'La solicitud ya no existe',
+  meta: 'Revisa la meta: producto o categoría, unidades y fechas',
+  tipo: 'Tipo de mantenimiento no válido',
+  intervalo: 'Pon cada cuántas horas o días toca',
 }
 
 async function rpc(fn, args) {
@@ -87,4 +91,10 @@ export const api = DEMO
       guardarGaleria: (c, f) => rpc('capa3d_guardar_galeria', { p_clave: c, p_foto: f }),
       borrarGaleria: (c, id) => rpc('capa3d_borrar_galeria', { p_clave: c, p_id: id }),
       guardarAjustes: (c, a) => rpc('capa3d_guardar_ajustes', { p_clave: c, p_ajustes: a }),
+      estadoSolicitud: (c, id, e) => rpc('capa3d_estado_solicitud', { p_clave: c, p_id: id, p_estado: e }),
+      guardarMeta: (c, m) => rpc('capa3d_guardar_meta', { p_clave: c, p_meta: m }),
+      borrarMeta: (c, id) => rpc('capa3d_borrar_meta', { p_clave: c, p_id: id }),
+      guardarMant: (c, m) => rpc('capa3d_guardar_mant', { p_clave: c, p_mant: m }),
+      borrarMant: (c, id) => rpc('capa3d_borrar_mant', { p_clave: c, p_id: id }),
+      guardarMantTarea: (c, t) => rpc('capa3d_guardar_mant_tarea', { p_clave: c, p_tarea: t }),
     }

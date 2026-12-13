@@ -19,6 +19,17 @@ async function cargar() {
   return r.json()
 }
 
+// Registra la solicitud en el panel de Manuel (sin precios; el servidor valida todo y solo contesta {ok}). Falla en silencio: el pedido va por WhatsApp de todos modos.
+async function registrar(datos) {
+  if (DEMO) { (window.__solicitudes ||= []).push(datos); return true }
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/capa3d_solicitud`, {
+      method: 'POST', keepalive: true, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_datos: datos }),
+    })
+    return r.ok && (await r.json())?.ok === true
+  } catch { return false }
+}
+
 const Marca = ({ s = 32 }) => (
   <svg width={s} height={s} viewBox="0 0 40 40" aria-hidden="true">
     <rect x="9" y="6" width="22" height="9" rx="4.5" fill="#DC5620" /><rect x="6" y="16.5" width="28" height="9" rx="4.5" fill="#1F6B5B" /><rect x="3" y="27" width="34" height="9" rx="4.5" fill="#17181B" />
@@ -116,6 +127,15 @@ const mensajeCarrito = items => ['Hola, quisiera pedir:', ...items.map(i => `•
 
 function Carrito({ items, wa, onCambio, onQuitar, onVaciar, onCerrar }) {
   const msj = mensajeCarrito(items), total = items.reduce((s, i) => s + i.cantidad, 0)
+  const [c, setC] = useState({ nombre: '', telefono: '', acepta: false }), [estado, setEstado] = useState('')
+  const telOk = /^[0-9 ()+-]{7,20}$/.test(c.telefono.trim()), contacto = !!c.nombre.trim() || telOk
+  const valido = c.acepta && contacto && (!c.telefono.trim() || telOk)
+  const enviar = async () => {
+    if (!c.acepta) return
+    if (!valido) { setEstado('falta'); return }
+    setEstado('enviando')
+    setEstado((await registrar({ acepta: true, nombre: c.nombre.trim() || null, telefono: c.telefono.trim() || null, renglones: items.map(i => ({ producto_id: i.id, cantidad: i.cantidad, personalizacion: i.nota || null })) })) ? 'ok' : 'error')
+  }
   return (
     <Hoja titulo="Mi pedido" onCerrar={onCerrar} ancho={560}>
       <div className="carrito">
@@ -138,7 +158,18 @@ function Carrito({ items, wa, onCambio, onQuitar, onVaciar, onCerrar }) {
               ))}
             </ul>
             <div className="msj"><small>Así se manda por WhatsApp</small><pre aria-label="Vista previa del mensaje">{msj}</pre></div>
-            <a className="btn primario ancho" href={`https://wa.me/${tel(wa)}?text=${encodeURIComponent(msj)}`} target="_blank" rel="noopener"><Ico d={D.wa} s={18} />Enviar pedido por WhatsApp</a>
+            <fieldset className="contacto">
+              <legend>Para que te contactemos (opcional)</legend>
+              <div className="contacto-campos">
+                <label className="campo">Tu nombre<input value={c.nombre} maxLength={80} autoComplete="name" onChange={e => { setC({ ...c, nombre: e.target.value }); setEstado('') }} /></label>
+                <label className="campo">Tu teléfono<input type="tel" inputMode="tel" value={c.telefono} maxLength={20} autoComplete="tel" onChange={e => { setC({ ...c, telefono: e.target.value }); setEstado('') }} /></label>
+              </div>
+              <label className="acepto"><input type="checkbox" checked={c.acepta} onChange={e => { setC({ ...c, acepta: e.target.checked }); setEstado('') }} />Acepto que me contacten para confirmar mi pedido</label>
+              {c.acepta && !valido && <small className="nota-contacto" role="status">Escribe tu nombre o un teléfono válido para que podamos contactarte.</small>}
+            </fieldset>
+            <a className="btn primario ancho" href={`https://wa.me/${tel(wa)}?text=${encodeURIComponent(msj)}`} target="_blank" rel="noopener" onClick={enviar}><Ico d={D.wa} s={18} />Enviar pedido por WhatsApp</a>
+            {estado === 'ok' && <p className="aviso-pago ok" role="status">Listo: también dejamos tu solicitud con nosotros.</p>}
+            {estado === 'error' && <p className="aviso-pago" role="status">No pudimos dejar tu solicitud, pero tu mensaje sí sale por WhatsApp.</p>}
             <button className="btn ancho" onClick={onVaciar}>Vaciar</button>
             <p className="aviso-pago">No se paga aquí: te confirmamos precio y entrega por WhatsApp.</p>
           </>

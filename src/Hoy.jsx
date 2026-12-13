@@ -5,6 +5,8 @@ import { Anillo, Numero } from './fx'
 import Impresora from './Impresora'
 import { Carrete } from './Filamento'
 import Entregas from './Entregas'
+import { MetasHoy } from './Metas'
+import { mantPendientes, metasVigentes, solicitudesNuevas } from './extras2'
 
 const Panel = ({ titulo, extra, children, cls = '' }) => (
   <section className={`panel hoy-panel ${cls}`}><div className="t-fila hoy-cab"><h3>{titulo}</h3>{extra}</div>{children}</section>
@@ -77,7 +79,7 @@ function FilaEnt({ p, datos, onAbrir }) {
   )
 }
 
-export default function Hoy({ datos, onAbrir, onNuevo, onCotizar, onVista, onAjustes }) {
+export default function Hoy({ datos, onAbrir, onNuevo, onCotizar, onSolicitudes, onVista, onAjustes }) {
   const [sub, setSub] = useState('resumen')
   const [ahora, setAhora] = useState(Date.now)
   useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 15000); return () => clearInterval(t) }, [])
@@ -85,13 +87,14 @@ export default function Hoy({ datos, onAbrir, onNuevo, onCotizar, onVista, onAju
   const aj = datos.ajustes, meta = num(aj.meta_ganancia), pctMeta = meta ? Math.min((r.gananciaMes / meta) * 100, 100) : 0
   const cola = cadenaCola(datos.placas, ahora, aj.margen_placas ?? 40).slice(0, 3), rollos = datos.rollos || []
   const bajos = rollos.filter(x => pocoRollo(x, aj))
+  const sols = solicitudesNuevas(datos), metas = metasVigentes(datos), mant = mantPendientes(datos)
   const saludo = new Date(ahora).getHours() < 12 ? 'Buenos días' : new Date(ahora).getHours() < 19 ? 'Buenas tardes' : 'Buenas noches'
   return (
     <div>
       <div className="enc">
         <div><h1>Hoy</h1><p className="sub">{saludo} · {fechaLarga(hoyISO())}</p></div>
         <div className="enc-acc">
-          <button className="btn" onClick={onCotizar}><Icon n="cotizar" s={18} />Cotizar</button>
+          <button className="btn" onClick={onCotizar} aria-description={sols.length > 0 ? `${sols.length} solicitudes nuevas` : undefined}><Icon n="cotizar" s={18} />Cotizar{sols.length > 0 && <em className="cuenta" aria-hidden="true">{sols.length}</em>}</button>
           <button className="btn primario" onClick={onNuevo}><Icon n="mas" s={18} />Nuevo pedido</button>
         </div>
       </div>
@@ -118,6 +121,22 @@ export default function Hoy({ datos, onAbrir, onNuevo, onCotizar, onVista, onAju
             </Panel>
           </div>
           <div className="hoy-col">
+            {sols.length > 0 && (
+              <Panel titulo="Solicitudes del catálogo" cls="hoy-sol" extra={<em className="cuenta">{sols.length}</em>}>
+                <ul className="hoy-rollos">
+                  {sols.slice(0, 3).map(s => <li key={s.id}><span className="hoy-ent-t"><b>{s.nombre || s.telefono}</b><small>{s.renglones.map(r => `${r.cantidad} ${r.nombre}`).join(' · ')}</small></span></li>)}
+                </ul>
+                <button className="btn primario" onClick={onSolicitudes}>{sols.length === 1 ? 'Ver solicitud' : `Ver las ${sols.length} solicitudes`}</button>
+              </Panel>
+            )}
+            {mant.length > 0 && (
+              <Panel titulo="Mantenimiento" cls="hoy-mant" extra={<button className="link" onClick={() => onVista('cola')}>Ver tareas</button>}>
+                <ul className="hoy-rollos">
+                  {mant.slice(0, 3).map(x => <li key={x.tarea.tipo}><span className="hoy-ent-t"><b>{x.tarea.tipo}</b><small className="deb">{x.texto}</small></span></li>)}
+                </ul>
+                {mant.length > 3 && <small className="sub">y {mant.length - 3} más</small>}
+              </Panel>
+            )}
             <Panel titulo="Meta del mes" cls="hoy-meta">
               {meta > 0 ? (
                 <div className="meta-anillo">
@@ -126,6 +145,7 @@ export default function Hoy({ datos, onAbrir, onNuevo, onCotizar, onVista, onAju
                 </div>
               ) : <p className="sub hoy-vacio">Pon tu meta mensual en <button className="link" onClick={onAjustes}>Ajustes</button> para verla aquí.</p>}
             </Panel>
+            {metas.length > 0 && <Panel titulo="Metas de temporada" cls="hoy-metas"><MetasHoy datos={datos} metas={metas} /></Panel>}
             <Panel titulo="Cobranza">
               <div className="cobra">
                 <div className={`cobra-n ${r.porCobrar ? 'deb' : 'ok'}`}><small>Te deben</small><b><Numero valor={r.porCobrar} fmt={mxn} /></b></div>
