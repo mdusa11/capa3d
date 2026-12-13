@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { fechaLarga } from './calc'
+import { linkSeguimiento } from './negocio'
 import { Icon, Modal } from './ui'
 import './etiquetas.css'
 
 const MAX_RENGLONES = 5
 const destino = ped => (ped.token_seguimiento
-  ? { url: new URL(`seguimiento.html?t=${encodeURIComponent(ped.token_seguimiento)}`, location.href).href, pie: 'Sigue tu pedido' }
+  ? { url: linkSeguimiento(ped), pie: 'Sigue tu pedido' }
   : { url: new URL('catalogo.html', location.href).href, pie: 'Ve el catálogo' })
 
 function Qr({ texto, qr }) {

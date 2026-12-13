@@ -19,7 +19,7 @@ a { color: inherit; }
 .marca em { font-style: normal; color: var(--verde); }
 .cab h1 { font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1.1; font-weight: 700; margin-top: 6px; }
 .intro { color: var(--texto2); max-width: 60ch; font-size: 1.02rem; }
-.ig { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--borde); border-radius: 99px; font-weight: 600; font-size: .9rem; text-decoration: none; color: var(--verde); }
+.ig { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--borde); border-radius: 99px; font-weight: 600; font-size: .9rem; text-decoration: none; color: var(--verde); }
 .ig:hover { background: var(--sup2); }
 
 /* Cuerpo */

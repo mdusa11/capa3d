@@ -1,0 +1,100 @@
+import { test, expect, abrirApp, irA, dialogo, aviso, esperaEstable, sinProblemas, kpi } from './helpers.js'
+
+const rollo = (page, texto) => page.locator('article.rollo', { hasText: texto }).first()
+async function aFilamento(page) { await abrirApp(page); await irA(page, 'Filamento') }
+
+test.describe('filamento', () => {
+  test('nuevo rollo y registrar su costo como gasto', async ({ page }) => {
+    await aFilamento(page)
+    const activos = await kpi(page, 'Rollos activos')
+    await page.getByRole('button', { name: 'Nuevo rollo' }).first().click()
+    const d = dialogo(page)
+    await esperaEstable(page)
+    await expect(d).toHaveAccessibleName('Nuevo rollo')
+    await d.getByLabel('Color', { exact: true }).fill('Verde QA')
+    await d.getByLabel('Marca (opcional)').fill('Prueba')
+    await d.getByLabel('Costo (MXN)').fill('400')
+    await expect(d.locator('.calculo')).toContainText('$0.40')
+    await d.getByLabel('Slot del AMS').selectOption('A1')
+    await sinProblemas(page, 'Formulario de rollo')
+    await d.getByRole('button', { name: 'Guardar' }).click()
+    await expect(aviso(page, /Rollo guardado/)).toBeVisible()
+    const g = page.getByRole('dialog', { name: '¿Registrar como gasto?' })
+    await expect(g).toContainText('costó $400')
+    await g.getByRole('button', { name: 'Sí, registrar' }).click()
+    await expect(aviso(page, /Gasto registrado/)).toBeVisible()
+    await expect(rollo(page, 'Verde QA')).toContainText('AMS A1')
+    // el slot A1 pasó a Verde QA y el Café quedó fuera del AMS
+    await expect(rollo(page, 'Café')).toContainText('Fuera del AMS')
+    expect(await kpi(page, 'Rollos activos')).toBe(activos + 1)
+    await irA(page, 'Finanzas')
+    await page.getByRole('tab', { name: 'Gastos' }).click()
+    await expect(page.locator('.panel', { hasText: 'Movimientos' })).toContainText('Rollo PLA Verde QA')
+  })
+
+  test('«Pesé el rollo» fija los gramos que quedan', async ({ page }) => {
+    await aFilamento(page)
+    await rollo(page, 'Café').getByRole('button', { name: 'Pesé el rollo' }).click()
+    const d = dialogo(page)
+    await esperaEstable(page)
+    await expect(d).toHaveAccessibleName('Pesé el rollo')
+    await d.getByLabel(/Gramos que quedan/).fill('500')
+    await expect(d.locator('.calculo')).toContainText('500 g')
+    await sinProblemas(page, 'Modal pesar rollo')
+    await d.getByRole('button', { name: 'Guardar' }).click()
+    await expect(aviso(page, /Peso actualizado/)).toBeVisible()
+    await expect(rollo(page, 'Café')).toContainText('500 g')
+  })
+
+  test('«Usé X g» descuenta; está deshabilitado si el rollo no se ha pesado', async ({ page }) => {
+    await aFilamento(page)
+    await expect(rollo(page, 'Natural').getByRole('button', { name: 'Usé X g' })).toBeDisabled()
+    await rollo(page, 'Café').getByRole('button', { name: 'Usé X g' }).click()
+    const d = dialogo(page)
+    await d.getByLabel('Gramos usados').fill('40')
+    await expect(d.locator('.calculo')).toContainText('600 g')
+    await d.getByRole('button', { name: 'Guardar' }).click()
+    await expect(aviso(page, /Gramos descontados/)).toBeVisible()
+    await expect(rollo(page, 'Café')).toContainText('600 g')
+  })
+
+  test('«Rollo nuevo» agrega un rollo lleno y ofrece el gasto', async ({ page }) => {
+    await aFilamento(page)
+    const antes = await page.locator('article.rollo', { hasText: 'Rojo' }).count()
+    await rollo(page, 'Rojo').getByRole('button', { name: 'Rollo nuevo' }).click()
+    await expect(aviso(page, /Rollo nuevo agregado, lleno/)).toBeVisible()
+    const g = page.getByRole('dialog', { name: '¿Registrar como gasto?' })
+    await expect(g).toBeVisible()
+    await g.getByRole('button', { name: 'No' }).click()
+    await expect(page.locator('article.rollo', { hasText: 'Rojo' })).toHaveCount(antes + 1)
+    await expect(page.locator('article.rollo', { hasText: 'Rojo' }).filter({ hasText: '1,000 g de 1,000 g' })).toHaveCount(1)
+  })
+
+  test('el aviso de «se está acabando» sale con el Rojo de 120 g', async ({ page }) => {
+    await aFilamento(page)
+    await expect(page.locator('p.aviso.warn')).toContainText('PLA Rojo')
+    await expect(rollo(page, 'Rojo')).toContainText('Se está acabando')
+    expect(await kpi(page, 'Se están acabando')).toBe(1)
+  })
+
+  test('filtrar por material y ver acabados', async ({ page }) => {
+    await aFilamento(page)
+    await page.locator('.filtros .seg').getByRole('button', { name: 'PETG' }).click()
+    await expect(page.locator('article.rollo')).toHaveCount(1)
+    await page.locator('.filtros .seg').getByRole('button', { name: 'Todos' }).click()
+    await page.getByLabel(/Ver acabados/).check()
+    await expect(page.locator('article.rollo.acabado')).toHaveCount(1)
+    await sinProblemas(page, 'Filamento con acabados')
+  })
+
+  test('editar y borrar un rollo', async ({ page }) => {
+    await aFilamento(page)
+    await rollo(page, 'Azul').getByRole('button', { name: /Editar rollo/ }).click()
+    const d = dialogo(page)
+    await expect(d).toHaveAccessibleName('Editar rollo')
+    await d.getByRole('button', { name: 'Borrar' }).click()
+    expect(await page.evaluate(() => window.__avisos.at(-1))).toMatch(/Borrar el rollo/)
+    await expect(aviso(page, /Rollo borrado/)).toBeVisible()
+    await expect(page.locator('article.rollo', { hasText: 'Azul' })).toHaveCount(0)
+  })
+})

@@ -73,12 +73,14 @@ export const Progreso = ({ pct, color }) => (
   </div>
 )
 
+// Con modales encimados (el detalle sale animando mientras entra el formulario) el scroll se libera solo al cerrar el último.
+let bloqueos = 0
 export function Modal({ onClose, titulo, children, ancho }) {
   useEffect(() => {
     const f = e => e.key === 'Escape' && onClose()
     addEventListener('keydown', f)
-    document.body.style.overflow = 'hidden'
-    return () => { removeEventListener('keydown', f); document.body.style.overflow = '' }
+    bloqueos++; document.body.style.overflow = 'hidden'
+    return () => { removeEventListener('keydown', f); if (--bloqueos <= 0) { bloqueos = 0; document.body.style.overflow = '' } }
   }, [onClose])
   return (
     <motion.div className="velo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={e => e.target === e.currentTarget && onClose()}>

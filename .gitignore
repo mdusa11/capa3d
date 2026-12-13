@@ -7,3 +7,5 @@ supabase/seed.sql
 supabase/seed-cola.sql
 supabase/seed-filamento.sql
 supabase/seed-piezas.sql
+test-results
+playwright-report

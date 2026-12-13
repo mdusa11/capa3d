@@ -1,0 +1,133 @@
+import { test, expect, abrirApp, irA, aviso, sinProblemas, pesos, dialogo } from './helpers.js'
+
+async function aCotizar(page) { await abrirApp(page); await irA(page, 'Cotizar') }
+const reng = (page, n = 0) => page.locator('article.cot-reng').nth(n)
+const tot = (page, r) => page.locator('.cot-tot div', { hasText: new RegExp(`^${r}`) }).locator('dd')
+
+async function llenaRenglon(page, n, { nombre, cant, g, h, extras, precio }) {
+  const r = reng(page, n)
+  await r.getByLabel('Descripción').fill(nombre)
+  await r.getByLabel('Cantidad', { exact: true }).fill(String(cant))
+  await r.getByLabel(/^Gramos/).fill(String(g))
+  await r.getByLabel(/^Horas/).fill(String(h))
+  if (extras != null) await r.getByLabel(/^Extras/).fill(String(extras))
+  if (precio != null) await r.getByLabel(/^Precio c\/u/).fill(String(precio))
+}
+
+test.describe('cotizador', () => {
+  test('renglón a la medida: costo, precio sugerido y subtotal coherentes', async ({ page }) => {
+    await aCotizar(page)
+    await llenaRenglon(page, 0, { nombre: 'Llavero QA', cant: 4, g: 20, h: 1, extras: 5 })
+    const dl = reng(page).locator('.cot-precio dl')
+    // costo c/u = 20 g × 0.35 + 1 h × 12 + 5 = 24 ; sugerido con 60 % de margen = 24 / 0.4 = 60 (redondeo a $5)
+    await expect(dl.locator('div', { hasText: 'Costo c/u' }).locator('dd')).toHaveText('$24.00')
+    const sug = pesos(await dl.locator('div', { hasText: 'Sugerido c/u' }).locator('dd').innerText())
+    expect(sug).toBeGreaterThanOrEqual(60)
+    expect(sug % 5).toBe(0)
+    await expect(dl.locator('div', { hasText: 'Subtotal' }).locator('dd')).toHaveText(`$${(sug * 4).toLocaleString('en-US')}`)
+    await expect(tot(page, 'Subtotal')).toHaveText(`$${(sug * 4).toLocaleString('en-US')}`)
+    // precio manual manda sobre el sugerido
+    await reng(page).getByLabel(/^Precio c\/u/).fill('100')
+    await expect(dl.locator('div', { hasText: 'Subtotal' }).locator('dd')).toHaveText('$400')
+    await sinProblemas(page, 'Cotizador con renglón')
+  })
+
+  test('renglón de catálogo trae gramos, horas y precio del producto; total de la placa reparte', async ({ page }) => {
+    await aCotizar(page)
+    await reng(page).getByRole('button', { name: 'Producto del catálogo' }).click()
+    await page.locator('.combo-panel [role=option]', { hasText: 'Reno' }).first().click()
+    await expect(reng(page).getByLabel('Descripción')).toHaveValue('Reno')
+    await expect(reng(page).getByLabel(/^Gramos/)).toHaveValue('58')
+    await expect(reng(page).getByLabel(/^Horas/)).toHaveValue('3.4')
+    await reng(page).getByLabel('Cantidad', { exact: true }).fill('2')
+    await expect(reng(page).locator('.cot-precio dl div', { hasText: 'Subtotal' }).locator('dd')).toHaveText('$240')
+    await reng(page).getByRole('tab', { name: 'Total de la placa' }).click()
+    await expect(reng(page).locator('.cot-ayuda')).toContainText('Se reparte entre 2')
+  })
+
+  test('varios renglones, descuento, mensaje de WhatsApp y copiar', async ({ page }) => {
+    await aCotizar(page)
+    await page.getByLabel('Cliente (opcional)').fill('Laura QA')
+    await llenaRenglon(page, 0, { nombre: 'Esfera QA', cant: 5, g: 10, h: 0.75, extras: 5, precio: 95 })
+    await page.getByRole('button', { name: 'Agregar renglón' }).click()
+    await llenaRenglon(page, 1, { nombre: 'Letrero QA', cant: 1, g: 80, h: 4, extras: 20, precio: 300 })
+    await expect(tot(page, 'Subtotal')).toHaveText('$775')
+    await page.getByLabel('Descuento %').fill('10')
+    const total = pesos(await page.locator('.cot-tot .gran dd').innerText())
+    expect(Math.abs(total - 775 * 0.9)).toBeLessThanOrEqual(5) // el total se redondea al múltiplo configurado
+    const msg = page.getByLabel('Vista previa del mensaje')
+    await expect(msg).toContainText('Laura')
+    await expect(msg).toContainText('Esfera QA')
+    await expect(msg).toContainText('Letrero QA')
+    await page.getByRole('button', { name: 'Copiar para WhatsApp' }).click()
+    await expect(aviso(page, /Texto copiado/)).toBeVisible()
+    expect(await page.evaluate(() => window.__copiado)).toBe(await msg.innerText())
+    await page.getByLabel('WhatsApp (opcional)').fill('33 1234 5678')
+    await page.getByRole('button', { name: 'Abrir WhatsApp' }).click()
+    const url = await page.evaluate(() => window.__abiertos.at(-1))
+    expect(url).toMatch(/^https:\/\/wa\.me\/5233\d{8}\?text=/)
+    expect(decodeURIComponent(url.split('?text=')[1])).toContain('Esfera QA')
+    await sinProblemas(page, 'Cotizador con dos renglones')
+  })
+
+  test('los botones se deshabilitan sin renglones', async ({ page }) => {
+    await aCotizar(page)
+    for (const n of ['Copiar para WhatsApp', 'Abrir WhatsApp', 'Guardar cotización', 'Convertir en pedido']) await expect(page.getByRole('button', { name: n })).toBeDisabled()
+  })
+
+  test('guardar cotización y verla en «Guardadas»; cambiar estado', async ({ page }) => {
+    await aCotizar(page)
+    await page.getByLabel('Cliente (opcional)').fill('Cotiza QA')
+    await llenaRenglon(page, 0, { nombre: 'Pieza QA', cant: 2, g: 30, h: 2, extras: 0, precio: 150 })
+    await page.getByRole('button', { name: 'Guardar cotización' }).click()
+    await expect(aviso(page, /Cotización guardada/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Actualizar cotización' })).toBeVisible()
+    await page.getByRole('tab', { name: /^Guardadas/ }).click()
+    const card = page.locator('article.cot-card', { hasText: 'Cotiza QA' })
+    await expect(card).toBeVisible()
+    await expect(card.locator('.cot-total')).toHaveText('$300')
+    await expect(card.locator('.badge')).toContainText('Enviada')
+    await card.getByRole('tab', { name: 'Rechazada' }).click()
+    await expect(aviso(page, /Cotización rechazada/)).toBeVisible()
+    await expect(card.locator('.badge')).toContainText('Rechazada')
+    await sinProblemas(page, 'Cotizaciones guardadas')
+    await card.getByRole('button', { name: 'Copiar' }).click()
+    expect(await page.evaluate(() => window.__copiado)).toContain('Pieza QA')
+    await card.getByRole('button', { name: 'Abrir' }).click()
+    await expect(page.getByLabel('Cliente (opcional)')).toHaveValue('Cotiza QA')
+    await expect(reng(page).getByLabel('Descripción')).toHaveValue('Pieza QA')
+  })
+
+  test('borrar una cotización guardada', async ({ page }) => {
+    await aCotizar(page)
+    await page.getByRole('tab', { name: /^Guardadas/ }).click()
+    const n = await page.locator('article.cot-card').count()
+    await page.getByRole('button', { name: /^Borrar cotización de Sofi/ }).click()
+    await expect(page.locator('article.cot-card')).toHaveCount(n - 1)
+  })
+
+  test('convertir en pedido desde el cotizador crea el pedido en el tablero', async ({ page }) => {
+    await aCotizar(page)
+    await page.getByLabel('Cliente (opcional)').fill('Convierte QA')
+    await llenaRenglon(page, 0, { nombre: 'Pieza convertida', cant: 3, g: 10, h: 1, extras: 0, precio: 80 })
+    await page.getByRole('button', { name: 'Convertir en pedido' }).click()
+    await expect(aviso(page, /Pedido creado desde la cotización/)).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Tablero' })).toBeVisible()
+    const t = page.locator('.tarjeta', { hasText: 'Convierte QA' })
+    if (await t.count() === 0) await page.locator('.tabs-est').getByRole('tab', { name: /^Pendiente/ }).click()
+    await t.first().click()
+    await expect(dialogo(page).locator('.it-t')).toContainText('3 × Pieza convertida')
+    await expect(dialogo(page).locator('.pago-num div', { hasText: /^Total/ }).locator('dd')).toHaveText('$240')
+  })
+
+  test('convertir una cotización guardada la marca como Aceptada', async ({ page }) => {
+    await aCotizar(page)
+    await page.getByRole('tab', { name: /^Guardadas/ }).click()
+    const card = page.locator('article.cot-card', { hasText: 'Laura' })
+    await card.getByRole('button', { name: 'Convertir en pedido' }).click()
+    await expect(aviso(page, /Pedido creado desde la cotización/)).toBeVisible()
+    await irA(page, 'Cotizar')
+    await page.getByRole('tab', { name: /^Guardadas/ }).click()
+    await expect(page.locator('article.cot-card', { hasText: 'Laura' }).locator('.badge')).toContainText('Aceptada')
+  })
+})
