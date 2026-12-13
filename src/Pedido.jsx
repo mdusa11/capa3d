@@ -8,6 +8,7 @@ import { confeti } from './fx'
 import { FORMAS } from './negocio'
 import { ListaPagos, Seguimiento } from './Extras'
 import { GaleriaPedido } from './Galeria'
+import { ClienteCombo, ProductoCombo } from './Combo'
 
 function Pagado({ ped, onPago }) {
   const [ed, setEd] = useState(false), [v, setV] = useState('')
@@ -145,15 +146,6 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
   const [f, setF] = useState(() => toForm(ped))
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
-  const { clave, recargar, aviso } = useSesion()
-  const clientes = datos.clientes || []
-  const cambiarCliente = e => {
-    const v = e.target.value, m = clientes.find(c => c.nombre.toLowerCase() === v.trim().toLowerCase())
-    setF({ ...f, cliente: v, cliente_id: m?.id || null, telefono: m?.telefono && !f.telefono ? m.telefono : f.telefono })
-  }
-  const altaCliente = async () => {
-    try { const r = await api.guardarCliente(clave, { nombre: f.cliente.trim(), telefono: f.telefono.trim() || null }); await recargar(); setF(x => ({ ...x, cliente_id: r.id })); aviso('Cliente guardado') } catch (e) { aviso(e.message) }
-  }
   const setItem = (k, campo, v) => setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, [campo]: v, ...(campo === 'cantidad' ? { piezas: i.piezas.map(z => (z._por ? { ...z, cantidad: z._por * Math.max(1, num(v, 1)) } : z)) } : {}) } : i)) })
   const elegir = (k, id) => {
     const p = datos.productos.find(x => x.id === id)
@@ -176,10 +168,7 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
     <Modal titulo={ped?.id ? 'Editar pedido' : 'Nuevo pedido'} onClose={onCerrar} ancho={720}>
       <form onSubmit={guardar} className="form">
         <div className="dos">
-          <label>Cliente<input required maxLength={120} list="clientes-lista" value={f.cliente} onChange={cambiarCliente} autoFocus autoComplete="off" />
-            <datalist id="clientes-lista">{clientes.map(c => <option key={c.id} value={c.nombre} />)}</datalist>
-            {f.cliente_id ? <small>Cliente guardado</small> : f.cliente.trim() ? <button type="button" className="link" onClick={altaCliente}>Guardar «{f.cliente.trim()}» como cliente</button> : <small>Elige uno de tu lista o escribe uno nuevo</small>}
-          </label>
+          <ClienteCombo datos={datos} texto={f.cliente} clienteId={f.cliente_id} requerido autoFocus onCambio={c => setF(x => ({ ...x, cliente: c.cliente, cliente_id: c.cliente_id, telefono: c.tel && !x.telefono ? c.tel : x.telefono }))} />
           <label>Teléfono (opcional)<input type="tel" maxLength={40} value={f.telefono} onChange={set('telefono')} /></label>
           <label>Fecha de entrega<input type="date" value={f.entrega} onChange={set('entrega')} /></label>
           <label>Estado<select value={f.estado} onChange={set('estado')}>{ESTADOS.map(e => <option key={e}>{e}</option>)}</select></label>
@@ -192,10 +181,7 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
             <div key={i._k} className="renglon-w">
             <Foto src={fotoDe(datos.productos.find(p => p.id === i.producto_id))} cls="foto reng-foto" />
             <div className="renglon">
-              <select value={i.producto_id || ''} onChange={e => elegir(i._k, e.target.value)} aria-label="Producto del catálogo">
-                <option value="">Otro / a la medida</option>
-                {datos.productos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-              </select>
+              <ProductoCombo productos={datos.productos} valor={i.producto_id} onElegir={id => elegir(i._k, id)} />
               <input placeholder="Producto" value={i.producto} onChange={e => setItem(i._k, 'producto', e.target.value)} aria-label="Producto" />
               <input className="n" type="number" min="1" inputMode="numeric" value={i.cantidad} onChange={e => setItem(i._k, 'cantidad', e.target.value)} aria-label="Cantidad" />
               <input className="pr" type="number" min="0" step="any" inputMode="decimal" placeholder="Precio c/u" value={i.precio_unitario} onChange={e => setItem(i._k, 'precio_unitario', e.target.value)} aria-label="Precio unitario" />

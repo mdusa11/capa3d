@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { anticipoAj, calcCot, entregaEstimada, fechaLarga, fmtDur, fmtG, iso, margenObjAj, mxn, mxn2, num, nuevoRenglonCot, redondeoAj, telWhatsApp, textoWhatsApp, unidadCot, nombreRollo } from './calc'
 import { aApi, desdePlantilla } from './Piezas'
+import { ClienteCombo, ProductoCombo } from './Combo'
 import { Icon, Vacio, motion, AnimatePresence } from './ui'
 
 const ESTADOS_COT = ['Enviada', 'Aceptada', 'Rechazada']
@@ -60,12 +61,7 @@ function Renglon({ r, l, productos, rollos, onCambio, onQuitar, onCrearProducto 
   return (
     <article className="cot-reng">
       <div className="cot-fila-1">
-        <label className="cot-prod">Producto del catálogo
-          <select value={r.producto_id || ''} onChange={e => elegir(e.target.value)}>
-            <option value="">Pieza nueva / a la medida</option>
-            {productos.map(p => <option key={p.id} value={p.id}>{p.nombre}{p.precio != null ? ` · ${mxn(p.precio)}` : ''}</option>)}
-          </select>
-        </label>
+        <div className="cot-prod"><ProductoCombo etiqueta="Producto del catálogo" productos={productos} valor={r.producto_id} onElegir={elegir} otro="Pieza nueva / a la medida" /></div>
         <label className="cot-cant">Cantidad<input type="number" min="1" inputMode="numeric" value={r.cantidad} onChange={set('cantidad')} /></label>
         <button type="button" className="icono cot-x" onClick={onQuitar} aria-label="Quitar renglón"><Icon n="basura" s={18} /></button>
       </div>
@@ -210,7 +206,7 @@ export default function Cotizador({ datos, onGuardar, onEstado, onBorrar, onConv
             )}
             <section className="panel form">
               <div className="dos">
-                <label>Cliente (opcional)<input maxLength={120} list="clientes-lista" value={cliente} onChange={ev => { const v = ev.target.value, m = (datos.clientes || []).find(x => x.nombre.toLowerCase() === v.trim().toLowerCase()); setCliente(v); setClienteId(m?.id || null); if (m?.telefono && !telefono) setTelefono(m.telefono) }} placeholder="Para el saludo y el guardado" /><datalist id="clientes-lista">{(datos.clientes || []).map(x => <option key={x.id} value={x.nombre} />)}</datalist>{clienteId && <small>Cliente guardado</small>}</label>
+                <ClienteCombo datos={datos} etiqueta="Cliente (opcional)" texto={cliente} clienteId={clienteId} placeholder="Para el saludo y el guardado" onCambio={c => { setCliente(c.cliente); setClienteId(c.cliente_id); if (c.tel && !telefono) setTelefono(c.tel) }} />
                 <label>WhatsApp (opcional)<input type="tel" inputMode="tel" maxLength={40} value={telefono} onChange={ev => setTelefono(ev.target.value)} placeholder="33 1234 5678" /></label>
               </div>
             </section>
