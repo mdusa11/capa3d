@@ -32,9 +32,12 @@ export default function Combo({ modo = 'texto', etiqueta, valor, onTexto, opcion
   useLayoutEffect(() => {
     if (!abierto) return
     colocar()
+    let raf, t0 = performance.now()
+    const sigue = () => { colocar(); if (performance.now() - t0 < 700) raf = requestAnimationFrame(sigue) }
+    raf = requestAnimationFrame(sigue)
     const f = () => colocar(), vv = window.visualViewport
     addEventListener('resize', f); addEventListener('scroll', f, true); vv?.addEventListener('resize', f); vv?.addEventListener('scroll', f)
-    return () => { removeEventListener('resize', f); removeEventListener('scroll', f, true); vv?.removeEventListener('resize', f); vv?.removeEventListener('scroll', f) }
+    return () => { cancelAnimationFrame(raf); removeEventListener('resize', f); removeEventListener('scroll', f, true); vv?.removeEventListener('resize', f); vv?.removeEventListener('scroll', f) }
   }, [abierto, alta, items.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!abierto) return

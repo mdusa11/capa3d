@@ -98,7 +98,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); out
 .seg { display: inline-flex; background: var(--sup2); border-radius: 12px; padding: 3px; gap: 2px; max-width: 100%; overflow-x: auto; }
 .seg button { padding: 8px 14px; border-radius: 10px; font-weight: 500; font-size: .88rem; color: var(--texto2); white-space: nowrap; }
 .seg button.on { background: var(--sup); color: var(--tinta); box-shadow: var(--sombra); font-weight: 600; }
-.est-sel { margin: 4px 0 14px; display: flex; }
+.est-sel { margin: 4px 0 14px; display: flex; min-height: fit-content; overflow-y: hidden; }
 .est-sel button.on { background: var(--c); color: var(--sup); }
 .aviso { background: var(--sup2); border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; color: var(--texto2); font-size: .9rem; }
 .aviso.err { background: var(--rojo-f); color: var(--rojo); display: flex; gap: 12px; align-items: center; justify-content: space-between; }
