@@ -5,3 +5,4 @@ supabase/.temp
 supabase/config.toml
 supabase/seed.sql
 supabase/seed-cola.sql
+supabase/seed-filamento.sql

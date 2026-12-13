@@ -8,10 +8,12 @@ import Entregas from './Entregas'
 import Cola from './Cola'
 import Productos from './Productos'
 import Finanzas from './Finanzas'
+import Filamento from './Filamento'
 import Ajustes from './Ajustes'
 import { Detalle, Formulario } from './Pedido'
 
-const NAV = [['tablero', 'Tablero'], ['cola', 'Cola'], ['entregas', 'Entregas'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['ajustes', 'Ajustes']]
+const NAV = [['tablero', 'Tablero'], ['cola', 'Cola'], ['entregas', 'Entregas'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
+const AJ = ['ajustes', 'Ajustes']
 const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
 
@@ -54,7 +56,7 @@ export default function App() {
     op(() => api.avanceItem(clave, itemId, h))
   }
 
-  const estadoPlaca = async (id, e) => { await op(() => api.estadoPlaca(clave, id, e), e === 'Terminada' ? 'Placa terminada: avance sumado a los pedidos' : null) }
+  const estadoPlaca = async (id, e) => { await op(() => api.estadoPlaca(clave, id, e), e === 'Terminada' ? 'Placa terminada: avance y filamento descontados' : null) }
   const ordenPlacas = ids => {
     setDatos(d => ({ ...d, placas: d.placas.map(p => (ids.includes(p.id) ? { ...p, orden: ids.indexOf(p.id) + 1 } : p)) }))
     op(() => api.ordenPlacas(clave, ids))
@@ -67,10 +69,10 @@ export default function App() {
     <div className="app">
       <aside className="lateral">
         <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
-        <nav>{NAV.map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
+        <nav>{[...NAV, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} />{t}</button>)}</nav>
         <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
       </aside>
-      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div>{DEMO && <span className="demo">Demo</span>}</header>
+      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
       <main className="contenido">
         {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
         {!datos ? <div className="cargando"><span /><span /><span /></div> : (
@@ -81,6 +83,8 @@ export default function App() {
             {vista === 'entregas' && <Entregas datos={datos} onAbrir={setDetalle} />}
             {vista === 'productos' && <Productos datos={datos} onGuardar={p => op(() => api.guardarProducto(clave, p), 'Producto guardado')} onBorrar={id => op(() => api.borrarProducto(clave, id), 'Producto borrado')} />}
             {vista === 'finanzas' && <Finanzas datos={datos} />}
+            {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
+              onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
             {vista === 'ajustes' && <Ajustes datos={datos} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')} />}
           </motion.div>
         )}

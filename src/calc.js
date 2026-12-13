@@ -118,3 +118,45 @@ export const conPrecios = d => {
   const precio = new Map(d.productos.filter(p => p.precio != null).map(p => [p.id, p.precio]))
   return { ...d, pedidos: d.pedidos.map(p => ({ ...p, items: p.items.map(i => (i.precio_unitario == null && precio.has(i.producto_id) ? { ...i, precio_unitario: precio.get(i.producto_id) } : i)) })) }
 }
+
+// Filamento
+export const MATERIALES = ['PLA', 'PLA Silk', 'PLA Translucent', 'PETG', 'TPU', 'ABS', 'ASA']
+export const SLOTS = ['A1', 'A2', 'A3', 'A4']
+export const UMBRAL = 150
+export const umbralG = aj => num(aj?.alerta_g, UMBRAL)
+export const pesado = r => r.restante_g != null
+export const pctRollo = r => (pesado(r) ? Math.max(0, Math.min(100, (num(r.restante_g) / num(r.peso_g, 1000)) * 100)) : null)
+export const pocoRollo = (r, aj) => r.activo && pesado(r) && num(r.restante_g) < umbralG(aj)
+export const costoGramo = r => (r.costo != null && num(r.peso_g) > 0 ? num(r.costo) / num(r.peso_g) : null)
+export const valorRollo = r => (r.activo && pesado(r) && r.costo != null ? num(r.costo) * (num(r.restante_g) / num(r.peso_g, 1000)) : 0)
+export const gramosTotales = rollos => rollos.filter(r => r.activo && pesado(r)).reduce((s, r) => s + num(r.restante_g), 0)
+// Promedio ponderado por peso del rollo, en MXN por kg. null si ningún rollo activo tiene costo.
+export const promedioKg = rollos => {
+  const l = rollos.filter(r => r.activo && r.costo != null && num(r.peso_g) > 0)
+  const peso = l.reduce((s, r) => s + num(r.peso_g), 0)
+  return peso ? Math.round((l.reduce((s, r) => s + num(r.costo), 0) / peso) * 1000 * 100) / 100 : null
+}
+export const nombreRollo = r => `${r.material} ${r.color}`
+export const mxn2 = n => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0)
+export const fmtG = n => `${Math.round(num(n) * 10) / 10}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' g'
+
+// Avisos de la cola: recorre las placas imprimiendo y luego las de la cola en orden,
+// restando lo que consumen a lo que queda de cada rollo. Si una placa no alcanza, avisa.
+export function avisosFilamento(datos) {
+  const rollos = new Map((datos.rollos || []).map(r => [r.id, r]))
+  const queda = new Map([...rollos].filter(([, r]) => pesado(r)).map(([id, r]) => [id, num(r.restante_g)]))
+  const av = new Map()
+  const orden = [
+    ...datos.placas.filter(p => p.estado === 'Imprimiendo').sort((a, b) => (a.inicio || '').localeCompare(b.inicio || '')),
+    ...datos.placas.filter(p => p.estado === 'En cola').sort((a, b) => a.orden - b.orden),
+  ]
+  for (const p of orden) {
+    for (const f of p.filamentos || []) {
+      if (!queda.has(f.rollo_id)) continue
+      const q = queda.get(f.rollo_id), g = num(f.gramos)
+      if (g > q) (av.get(p.id) || av.set(p.id, []).get(p.id)).push({ rollo: rollos.get(f.rollo_id), necesita: g, queda: q })
+      queda.set(f.rollo_id, Math.max(q - g, 0))
+    }
+  }
+  return av
+}

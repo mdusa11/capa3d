@@ -1,4 +1,4 @@
-import { iso } from './calc'
+import { iso, num } from './calc'
 
 const dia = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d) }
 const uid = () => crypto.randomUUID()
@@ -23,7 +23,7 @@ export function crearDemo() {
   const ped = (cliente, entrega, estado, items, pagado = 0, anticipo = 0, notas = null, telefono = null) =>
     ({ id: uid(), cliente, telefono, entrega, estado, anticipo, pagado, notas, creado: new Date().toISOString(), items })
   const d = {
-    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40 },
+    ajustes: { costo_kg: 350, costo_hora: 12, meta_ganancia: 5000, margen_placas: 40, alerta_g: 150 },
     productos,
     pedidos: [
       ped('Pedido 1', dia(-1), 'Imprimiendo', [I('Reno', 3, 3), I('Jengibre', 3, 3), I('Santa', 3, 2), I('Muñeco', 3, 3), I('Oso', 3, 1)], 600, 300, 'Demo: todas las piezas casi listas', '33 1234 5678'),
@@ -40,24 +40,40 @@ export function crearDemo() {
     ],
   }
   const it = (n, o) => d.pedidos[n - 1].items[o - 1].id
+  const R = (material, color, hex, restante_g, costo, slot, extra = {}) => ({ id: uid(), material, color, hex, marca: null, peso_g: 1000, restante_g, costo, slot, notas: null, activo: true, ...extra })
+  const rollos = [
+    R('PLA', 'Café', '#6b4423', 640, 380, 'A1', { marca: 'eSun' }), R('PLA', 'Rojo', '#c0392b', 120, 380, 'A2', { marca: 'eSun' }),
+    R('PLA', 'Blanco', '#f2f2f2', 430, 350, 'A3', { marca: 'Bambu Lab' }), R('PLA', 'Negro', '#1a1a1a', 880, 350, 'A4', { marca: 'Bambu Lab' }),
+    R('PLA Silk', 'Dorado', '#d4a017', 1000, 520, null, { marca: 'eSun', notas: 'Para el letrero' }), R('PETG', 'Azul', '#2563eb', 310, 450, null, { marca: 'Overture' }),
+    R('PLA Translucent', 'Natural', '#cfe8ef', null, null, null), R('PLA', 'Piel', '#e8b896', 0, 350, null, { activo: false }),
+  ]
+  d.rollos = rollos
   const ahora = Date.now(), H = 36e5
-  const PL = (nombre, colores, minutos, gramos, estado, orden, items, inicio = null, fin = null, notas = null) =>
-    ({ id: uid(), nombre, colores, minutos, gramos, estado, orden, inicio: inicio && new Date(inicio).toISOString(), fin: fin && new Date(fin).toISOString(), notas, creado: new Date().toISOString(), items: items.map(([item_id, cantidad]) => ({ item_id, cantidad, aplicado: 0 })) })
+  const PL = (nombre, colores, minutos, gramos, estado, orden, items, inicio = null, fin = null, notas = null, fil = []) =>
+    ({ id: uid(), filamentos: fil.map(([r, g]) => ({ rollo_id: rollos[r].id, gramos: g, aplicado: ['Terminada'].includes(estado) ? g : 0 })), nombre, colores, minutos, gramos, estado, orden, inicio: inicio && new Date(inicio).toISOString(), fin: fin && new Date(fin).toISOString(), notas, creado: new Date().toISOString(), items: items.map(([item_id, cantidad]) => ({ item_id, cantidad, aplicado: 0 })) })
   d.placas = [
-    PL('A1_renos_cafe', 'café A1', 372, 96, 'Imprimiendo', 1, [[it(5, 2), 1], [it(1, 1), 1]], ahora - 2.5 * H),
-    PL('A2_esferas_rojo_blanco', 'rojo A2 + blanco A3', 177, 41, 'En cola', 2, [[it(4, 1), 3]]),
-    PL('A3_osos_blanco', 'blanco A3', 640, 180, 'En cola', 3, [[it(4, 2), 2], [it(3, 2), 1]], null, null, 'Con soporte'),
-    PL('A4_santas_rojo', 'rojo A2', 311, 104, 'En cola', 4, [[it(4, 3), 2], [it(5, 1), 1]]),
-    PL('A5_negro_detalles', 'negro A4', 98, 21, 'En cola', 5, [[it(4, 4), 1]]),
+    PL('A1_renos_cafe', 'café A1', 372, 96, 'Imprimiendo', 1, [[it(5, 2), 1], [it(1, 1), 1]], ahora - 2.5 * H, null, null, [[0, 96]]),
+    PL('A2_esferas_rojo_blanco', 'rojo A2 + blanco A3', 177, 41, 'En cola', 2, [[it(4, 1), 3]], null, null, null, [[1, 25], [2, 16]]),
+    PL('A3_osos_blanco', 'blanco A3', 640, 180, 'En cola', 3, [[it(4, 2), 2], [it(3, 2), 1]], null, null, 'Con soporte', [[2, 180]]),
+    PL('A4_santas_rojo', 'rojo A2', 311, 104, 'En cola', 4, [[it(4, 3), 2], [it(5, 1), 1]], null, null, null, [[1, 104]]),
+    PL('A5_negro_detalles', 'negro A4', 98, 21, 'En cola', 5, [[it(4, 4), 1]], null, null, null, [[3, 21]]),
     PL('A6_piel_caras', 'piel (cambio de filamento)', 46, 13, 'En cola', 6, [[it(4, 3), 2]]),
-    PL('B1_bolas_blancas', 'blanco A3 + rojo A2', 160, 38, 'Terminada', 7, [[it(3, 3), 3]], ahora - 30 * H, ahora - 27 * H),
+    PL('B1_bolas_blancas', 'blanco A3 + rojo A2', 160, 38, 'Terminada', 7, [[it(3, 3), 3]], ahora - 30 * H, ahora - 27 * H, null, [[2, 38]]),
     PL('B2_plaquitas', 'blanco A3 + rojo A2', 87, 34, 'Terminada', 8, [[it(2, 1), 5]], ahora - 22 * H, ahora - 20.5 * H),
     PL('B3_rojo_primero', 'rojo A2', 514, 145, 'Falló', 9, [[it(4, 3), 2]], ahora - 12 * H, ahora - 9 * H, 'Se despegó al 69%'),
   ]
   const clon = () => structuredClone(d)
   const demora = async v => (await new Promise(r => setTimeout(r, 60)), v)
   const itemPorId = id => d.pedidos.flatMap(p => p.items).find(i => i.id === id)
-  const revertir = pl => pl.items.forEach(r => { const i = itemPorId(r.item_id); i && (i.hechas = Math.max(i.hechas - r.aplicado, 0)); r.aplicado = 0 })
+  const revertir = pl => (devolver(pl), pl.items.forEach(r => { const i = itemPorId(r.item_id); i && (i.hechas = Math.max(i.hechas - r.aplicado, 0)); r.aplicado = 0 }))
+  const rollo_ = id => d.rollos.find(r => r.id === id)
+  const unir = l => {
+    const m = new Map()
+    for (const f of l || []) if (rollo_(f.rollo_id)) m.set(f.rollo_id, (m.get(f.rollo_id) || 0) + Math.max(num(f.gramos), 0))
+    return [...m].map(([rollo_id, gramos]) => ({ rollo_id, gramos, aplicado: 0 }))
+  }
+  const devolver = pl => (pl.filamentos || []).forEach(f => { const r = rollo_(f.rollo_id); r && r.restante_g != null && (r.restante_g += f.aplicado); f.aplicado = 0 })
+  const descontar = pl => (pl.filamentos || []).forEach(f => { const r = rollo_(f.rollo_id); if (r && r.restante_g != null) { f.aplicado = Math.min(f.gramos, r.restante_g); r.restante_g -= f.aplicado } })
   const ped_ = id => d.pedidos.find(p => p.id === id)
   return {
     login: async c => demora(!!c),
@@ -85,7 +101,8 @@ export function crearDemo() {
     guardarPlaca: async (_, p) => {
       const id = p.id || uid(), ant = d.placas.find(x => x.id === id)
       const items = ant?.estado === 'Terminada' ? ant.items : (p.items || []).filter(x => x.item_id).map(x => ({ item_id: x.item_id, cantidad: x.cantidad, aplicado: 0 }))
-      const nuevo = { estado: 'En cola', inicio: null, fin: null, creado: new Date().toISOString(), orden: Math.max(0, ...d.placas.map(x => x.orden)) + 1, ...ant, ...p, id, items }
+      const fil = ant?.estado === 'Terminada' || !p.filamentos ? ant?.filamentos || [] : unir(p.filamentos)
+      const nuevo = { estado: 'En cola', inicio: null, fin: null, creado: new Date().toISOString(), orden: Math.max(0, ...d.placas.map(x => x.orden)) + 1, ...ant, ...p, id, items, filamentos: fil }
       ant ? d.placas.splice(d.placas.indexOf(ant), 1, nuevo) : d.placas.push(nuevo)
       return demora({ ok: true, id })
     },
@@ -94,6 +111,7 @@ export function crearDemo() {
       const x = d.placas.find(p => p.id === id)
       if (!x || x.estado === e) return demora({ ok: true })
       if (x.estado === 'Terminada') revertir(x)
+      if (e === 'Terminada') descontar(x)
       if (e === 'Terminada') for (const r of x.items) { const i = itemPorId(r.item_id); if (i) { r.aplicado = Math.max(Math.min(r.cantidad, i.cantidad - i.hechas), 0); i.hechas += r.aplicado } }
       const antes = x.estado
       x.estado = e
@@ -107,6 +125,23 @@ export function crearDemo() {
       for (const p of d.pedidos) for (const i of p.items) if (i.id === id) i.hechas = Math.max(0, Math.min(h, i.cantidad))
       return demora({ ok: true })
     },
+    guardarRollo: async (_, r) => {
+      const id = r.id || uid(), activo = r.activo !== false
+      const nuevo = { marca: null, notas: null, costo: null, restante_g: null, ...r, id, activo, slot: activo ? r.slot || null : null, peso_g: num(r.peso_g, 1000) }
+      if (nuevo.slot) d.rollos.forEach(x => x.slot === nuevo.slot && x.id !== id && (x.slot = null))
+      const i = d.rollos.findIndex(x => x.id === id)
+      i < 0 ? d.rollos.push(nuevo) : (d.rollos[i] = nuevo)
+      return demora({ ok: true, id })
+    },
+    borrarRollo: async (_, id) => { d.rollos = d.rollos.filter(r => r.id !== id); d.placas.forEach(p => (p.filamentos = (p.filamentos || []).filter(f => f.rollo_id !== id))); return demora({ ok: true }) },
+    ajustarRollo: async (_, id, modo, g) => {
+      const r = rollo_(id)
+      if (modo === 'usar' && r.restante_g == null) return demora({ error: 'sinpeso' })
+      r.restante_g = modo === 'pesar' ? Math.max(g, 0) : Math.max(r.restante_g - g, 0)
+      return demora({ ok: true })
+    },
+    rolloNuevo: async (_, id) => { const r = rollo_(id), n = { ...r, id: uid(), restante_g: r.peso_g, slot: null, activo: true }; d.rollos.push(n); return demora({ ok: true, id: n.id }) },
+    pago: async (_, id, pagado) => { ped_(id).pagado = Math.max(pagado, 0); return demora({ ok: true }) },
     guardarAjustes: async (_, a) => { d.ajustes = { ...d.ajustes, ...a }; return demora({ ok: true }) },
   }
 }

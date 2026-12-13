@@ -11,6 +11,13 @@ const MSG = {
   nombre: 'Falta el nombre',
   cliente: 'Falta el cliente',
   placa: 'La placa ya no existe',
+  material: 'Falta el material',
+  color: 'Falta el color',
+  rollo: 'El rollo ya no existe',
+  sinpeso: 'Primero pesa el rollo',
+  gramos: 'Revisa los gramos',
+  slot: 'Slot no válido',
+  pedido: 'El pedido ya no existe',
 }
 
 async function rpc(fn, args) {
@@ -45,5 +52,10 @@ export const api = DEMO
       borrarPlaca: (c, id) => rpc('capa3d_borrar_placa', { p_clave: c, p_id: id }),
       estadoPlaca: (c, id, e) => rpc('capa3d_estado_placa', { p_clave: c, p_id: id, p_estado: e }),
       ordenPlacas: (c, ids) => rpc('capa3d_orden_placas', { p_clave: c, p_ids: ids }),
+      guardarRollo: (c, r) => rpc('capa3d_guardar_rollo', { p_clave: c, p_rollo: r }),
+      borrarRollo: (c, id) => rpc('capa3d_borrar_rollo', { p_clave: c, p_id: id }),
+      ajustarRollo: (c, id, modo, g) => rpc('capa3d_ajustar_rollo', { p_clave: c, p_id: id, p_modo: modo, p_gramos: g }),
+      rolloNuevo: (c, id) => rpc('capa3d_rollo_nuevo', { p_clave: c, p_id: id }),
+      pago: (c, id, pagado) => rpc('capa3d_pago', { p_clave: c, p_id: id, p_pagado: pagado }),
       guardarAjustes: (c, a) => rpc('capa3d_guardar_ajustes', { p_clave: c, p_ajustes: a }),
     }

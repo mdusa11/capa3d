@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { COLOR_PLACA, cadenaCola, fmtDur, fmtHora, indiceItems, fotoDe, num } from './calc'
+import { COLOR_PLACA, avisosFilamento, cadenaCola, fmtDur, fmtG, fmtHora, indiceItems, fotoDe, nombreRollo, num, pesado } from './calc'
 import { Icon, Modal, Progreso, Vacio, Foto, motion, AnimatePresence } from './ui'
 
 function Chips({ placa, idx, onAbrirPedido }) {
@@ -16,7 +16,18 @@ function Chips({ placa, idx, onAbrirPedido }) {
   )
 }
 
-function Imprimiendo({ p, ahora, idx, onEstado, onEditar, onAbrirPedido }) {
+function Filamentos({ placa, rollos, avisos }) {
+  const l = (placa.filamentos || []).map(f => ({ ...f, r: rollos.get(f.rollo_id) })).filter(f => f.r)
+  if (!l.length && !avisos?.length) return null
+  return (
+    <div className="p-fil">
+      {l.length > 0 && <div className="p-chips">{l.map(f => <span key={f.rollo_id} className="chip-fil"><i style={{ background: f.r.hex }} />{f.r.color}<b>{fmtG(f.gramos)}</b></span>)}</div>}
+      {avisos?.map(a => <p key={a.rollo.id} className="falta" role="alert">Falta filamento: {nombreRollo(a.rollo)} necesita {fmtG(a.necesita)} y quedan {fmtG(a.queda)}.</p>)}
+    </div>
+  )
+}
+
+function Imprimiendo({ p, ahora, idx, rollos, avisos, onEstado, onEditar, onAbrirPedido }) {
   const total = p.minutos * 6e4, ini = new Date(p.inicio).getTime(), fin = ini + total
   const pct = total ? Math.min(100, Math.max(0, ((ahora - ini) / total) * 100)) : 0
   const resta = (fin - ahora) / 6e4
@@ -35,6 +46,7 @@ function Imprimiendo({ p, ahora, idx, onEstado, onEditar, onAbrirPedido }) {
         <span><small>Avance</small><b>{Math.round(pct)}%</b></span>
       </div>
       <Chips placa={p} idx={idx} onAbrirPedido={onAbrirPedido} />
+      <Filamentos placa={p} rollos={rollos} avisos={avisos} />
       <div className="p-bot">
         <button className="btn peligro" onClick={() => onEstado(p.id, 'Falló')}><Icon n="x" s={18} />Falló</button>
         <button className="btn primario" onClick={() => onEstado(p.id, 'Terminada')}><Icon n="check" s={18} />Terminó</button>
@@ -43,7 +55,7 @@ function Imprimiendo({ p, ahora, idx, onEstado, onEditar, onAbrirPedido }) {
   )
 }
 
-function Cola({ s, n, total, idx, arrastrando, sobre, setArr, setSobre, onSoltar, onMover, onAhora, onEditar, onAbrirPedido }) {
+function Cola({ s, n, total, idx, rollos, avisos, arrastrando, sobre, setArr, setSobre, onSoltar, onMover, onAhora, onEditar, onAbrirPedido }) {
   const { p, ini, fin } = s
   return (
     <motion.article layout="position" className={`placa en-cola${arrastrando === p.id ? ' arr' : ''}${sobre === p.id && arrastrando !== p.id ? ' sobre' : ''}`}
@@ -67,6 +79,7 @@ function Cola({ s, n, total, idx, arrastrando, sobre, setArr, setSobre, onSoltar
           <span className="p-horas">{fmtHora(ini)} → {fmtHora(fin)}</span>
         </div>
         <Chips placa={p} idx={idx} onAbrirPedido={onAbrirPedido} />
+        <Filamentos placa={p} rollos={rollos} avisos={avisos} />
         <div className="p-bot" onClick={e => e.stopPropagation()}>
           <button className="btn" onClick={() => onAhora(p)}><Icon n="play" s={16} />Imprimir ahora</button>
         </div>
@@ -111,6 +124,9 @@ function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
     gramos: placa?.gramos ?? '', notas: placa?.notas || '',
   })
   const [sel, setSel] = useState(ini)
+  const rollos = (datos.rollos || []).filter(r => r.activo || placa?.filamentos?.some(x => x.rollo_id === r.id))
+  const [fil, setFil] = useState(() => (placa?.filamentos || []).map(x => ({ rollo_id: x.rollo_id, gramos: String(x.gramos) })))
+  const [manual, setManual] = useState(() => (placa?.filamentos?.length || 0) > 1 || (placa?.filamentos?.length === 1 && num(placa.filamentos[0].gramos) !== num(placa.gramos)))
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const otras = {}
@@ -119,12 +135,20 @@ function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
     .filter(p => p.estado !== 'Entregado' && p.estado !== 'Cancelado' || p.items.some(i => i.id in sel))
     .map(p => ({ p, items: p.items.filter(i => i.hechas < i.cantidad || i.id in sel) })).filter(g => g.items.length)
   const alternar = i => setSel(s => { const n = { ...s }; i.id in n ? delete n[i.id] : (n[i.id] = String(Math.max(1, i.cantidad - i.hechas - (otras[i.id] || 0)))); return n })
+  const sigue = fil.length === 1 && !manual
+  const gr = (x) => (sigue ? f.gramos : x.gramos)
+  const usados = new Set(fil.map(x => x.rollo_id))
+  const libre = rollos.find(r => r.activo && !usados.has(r.id))
+  const sumaFil = fil.reduce((t, x) => t + num(gr(x)), 0)
+  const agregarFil = () => libre && setFil(l => [...l, { rollo_id: libre.id, gramos: l.length ? '' : String(f.gramos ?? '') }])
+  const setFilG = (i, v) => { setManual(true); setFil(l => l.map((x, j) => (j === i ? { ...x, gramos: v } : x))) }
   const guardar = async e => {
     e.preventDefault(); setBusy(true)
     await onGuardar({
       ...(placa?.id ? { id: placa.id } : {}), nombre: f.nombre.trim(), colores: f.colores.trim() || null,
       minutos: Math.round(num(f.horas) * 60 + num(f.min)), gramos: num(f.gramos), notas: f.notas.trim() || null,
       items: Object.entries(sel).map(([item_id, c]) => ({ item_id, cantidad: Math.max(1, Math.round(num(c, 1))) })),
+      filamentos: fil.map(x => ({ rollo_id: x.rollo_id, gramos: num(gr(x)) })),
     })
     setBusy(false)
   }
@@ -138,6 +162,32 @@ function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
           <label>Minutos<input type="number" min="0" max="59" inputMode="numeric" value={f.min} onChange={set('min')} /></label>
           <label>Gramos<input type="number" min="0" step="any" inputMode="decimal" value={f.gramos} onChange={set('gramos')} /></label>
         </div>
+        <fieldset className="renglones">
+          <legend>Filamento (de qué rollo sale)</legend>
+          {bloqueada && <p className="aviso">Esta placa ya está terminada: el filamento ya se descontó. Regrésala a la cola para cambiarlo.</p>}
+          {fil.map((x, i) => {
+            const r = rollos.find(q => q.id === x.rollo_id), g = num(gr(x)), corto = r && pesado(r) && g > num(r.restante_g) && !bloqueada
+            const aplicado = placa?.filamentos?.find(q => q.rollo_id === x.rollo_id)?.aplicado
+            return (
+              <div key={x.rollo_id} className="fil-fila">
+                <i className="muestra" style={{ background: r?.hex }} />
+                <select value={x.rollo_id} disabled={bloqueada} aria-label="Rollo" onChange={e => setFil(l => l.map((y, j) => (j === i ? { ...y, rollo_id: e.target.value } : y)))}>
+                  {rollos.filter(q => q.id === x.rollo_id || !usados.has(q.id)).map(q => <option key={q.id} value={q.id}>{nombreRollo(q)}{q.slot ? ` · ${q.slot}` : ''} · {pesado(q) ? fmtG(q.restante_g) : 'sin pesar'}{q.activo ? '' : ' (acabado)'}</option>)}
+                </select>
+                <input className="n" type="number" min="0" step="any" inputMode="decimal" value={gr(x)} disabled={bloqueada} onChange={e => setFilG(i, e.target.value)} aria-label="Gramos de este rollo" placeholder="gramos" />
+                <span className="fil-g">g</span>
+                {!bloqueada && <button type="button" className="icono" onClick={() => setFil(l => l.filter((_, j) => j !== i))} aria-label="Quitar rollo"><Icon n="x" s={18} /></button>}
+                {corto && <small className="falta fil-nota">Solo quedan {fmtG(r.restante_g)} en este rollo.</small>}
+                {bloqueada && aplicado != null && <small className="fil-nota">Descontado: {fmtG(aplicado)}</small>}
+              </div>
+            )
+          })}
+          {!bloqueada && <div className="fil-pie">
+            <button type="button" className="btn" disabled={!libre} onClick={agregarFil}><Icon n="mas" s={16} />{fil.length ? 'Otro rollo' : 'Agregar rollo'}</button>
+            {fil.length > 0 && Math.abs(sumaFil - num(f.gramos)) > 0.05 && <small>Suman {fmtG(sumaFil)} de {fmtG(num(f.gramos))} de la placa</small>}
+            {!rollos.some(r => r.activo) && <small>Agrega tus rollos en la pestaña Filamento.</small>}
+          </div>}
+        </fieldset>
         <fieldset className="renglones">
           <legend>Piezas que lleva (pedidos pendientes)</legend>
           {bloqueada && <p className="aviso">Esta placa ya está terminada: sus piezas ya se sumaron al avance. Regrésala a la cola para cambiarlas.</p>}
@@ -179,6 +229,8 @@ export default function ColaVista({ datos, onEstado, onGuardar, onBorrar, onOrde
   useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 15000); return () => clearInterval(t) }, [])
   const margen = datos.ajustes.margen_placas ?? 40
   const idx = indiceItems(datos)
+  const rollos = new Map((datos.rollos || []).map(r => [r.id, r]))
+  const avisos = avisosFilamento(datos)
   const imp = datos.placas.filter(p => p.estado === 'Imprimiendo' && p.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio))
   const cadena = cadenaCola(datos.placas, ahora, margen)
   const hist = datos.placas.filter(p => p.estado === 'Terminada' || p.estado === 'Falló').sort((a, b) => (b.fin || '').localeCompare(a.fin || ''))
@@ -209,13 +261,14 @@ export default function ColaVista({ datos, onEstado, onGuardar, onBorrar, onOrde
         <div className="kpi k-gris"><small>Filamento</small><b>{Math.round(gTot).toLocaleString('es-MX')} g</b></div>
         <div className="kpi k-tinta"><small>Todo listo hacia</small><b className="kpi-f">{cadena.length ? fmtHora(cadena[cadena.length - 1].fin) : imp.length ? fmtHora(new Date(imp[0].inicio).getTime() + imp[0].minutos * 6e4) : '—'}</b></div>
       </div>
-      {imp.length > 0 ? imp.map(p => <Imprimiendo key={p.id} p={p} ahora={ahora} idx={idx} onEstado={onEstado} onEditar={setEd} onAbrirPedido={onAbrirPedido} />)
+      {avisos.size > 0 && <p className="aviso warn" role="alert">{avisos.size === 1 ? 'Una placa no alcanza' : `${avisos.size} placas no alcanzan`} con el filamento que queda. Revisa las marcadas en la cola o pesa tus rollos en Filamento.</p>}
+      {imp.length > 0 ? imp.map(p => <Imprimiendo key={p.id} p={p} ahora={ahora} idx={idx} rollos={rollos} avisos={avisos.get(p.id)} onEstado={onEstado} onEditar={setEd} onAbrirPedido={onAbrirPedido} />)
         : <p className="aviso">No hay nada imprimiendo. {cadena.length ? 'Pulsa «Imprimir ahora» en la primera placa de la cola.' : ''}</p>}
       <h2 className="sec">Siguientes</h2>
       {cadena.length ? (
         <div className="cola-lista">
           <AnimatePresence initial={false}>
-            {cadena.map((s, n) => <Cola key={s.p.id} s={s} n={n} total={cadena.length} idx={idx} arrastrando={arr} sobre={sobre} setArr={setArr} setSobre={setSobre}
+            {cadena.map((s, n) => <Cola key={s.p.id} s={s} n={n} total={cadena.length} idx={idx} rollos={rollos} avisos={avisos.get(s.p.id)} arrastrando={arr} sobre={sobre} setArr={setArr} setSobre={setSobre}
               onSoltar={soltar} onMover={mover} onAhora={ahoraYa} onEditar={setEd} onAbrirPedido={onAbrirPedido} />)}
           </AnimatePresence>
         </div>
