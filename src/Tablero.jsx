@@ -41,7 +41,7 @@ function Tarjeta({ p, productos, onAbrir, onEstado }) {
   )
 }
 
-export default function Tablero({ datos, onAbrir, onEstado, onNuevo, onCotizar }) {
+export default function Tablero({ datos, onAbrir, onEstado, onNuevo, onCotizar, onEtiquetas }) {
   const movil = useAncho(699)
   const [sel, setSel] = useState('Imprimiendo')
   const [canc, setCanc] = useState(false)
@@ -61,6 +61,7 @@ export default function Tablero({ datos, onAbrir, onEstado, onNuevo, onCotizar }
         </div>
         <div className="enc-acc">
           {!movil && <label className="chk"><input type="checkbox" checked={canc} onChange={e => setCanc(e.target.checked)} />Ver cancelados</label>}
+          {onEtiquetas && datos.pedidos.some(p => p.estado === 'Listo') && <button className="btn" onClick={onEtiquetas}><Icon n="etiqueta" s={18} />Etiquetas de pedidos listos</button>}
           <button className="btn" onClick={onCotizar}><Icon n="cotizar" s={18} />Cotizar</button>
           <button className="btn primario" onClick={onNuevo}><Icon n="mas" s={18} />Nuevo pedido</button>
         </div>

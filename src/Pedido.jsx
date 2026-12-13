@@ -67,7 +67,7 @@ function Piezas({ i, placas, onAvancePieza }) {
   )
 }
 
-export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvancePieza, onEditar, onBorrar, onPago, onCondonar }) {
+export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvancePieza, onEditar, onBorrar, onPago, onCondonar, onEtiqueta }) {
   const av = avance(ped), tot = totalPedido(ped), cost = costoPedido(ped, datos.productos, datos.ajustes)
   return (
     <Modal titulo={ped.cliente} onClose={onCerrar} ancho={620}>
@@ -115,6 +115,7 @@ export function Detalle({ ped, datos, foco, onCerrar, onEstado, onAvance, onAvan
       <div className="form-pie">
         <button className="btn peligro" onClick={() => onBorrar(ped)}><Icon n="basura" s={18} />Borrar</button>
         <span className="esp" />
+        {onEtiqueta && <button className="btn" onClick={() => onEtiqueta(ped)}><Icon n="etiqueta" s={18} />Etiqueta</button>}
         <button className="btn primario" onClick={() => onEditar(ped)}><Icon n="editar" s={18} />Editar</button>
       </div>
     </Modal>

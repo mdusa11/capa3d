@@ -2,6 +2,44 @@ import { useEffect, useState } from 'react'
 import { COLOR_PLACA, colorPlaca, avisosFilamento, tienePiezas, cadenaCola, fmtDur, fmtG, fmtHora, indiceItems, fotoDe, nombreRollo, num, pesado } from './calc'
 import { Icon, Modal, Progreso, Vacio, Foto, motion, AnimatePresence } from './ui'
 import Impresora from './Impresora'
+import { leer3mf, asignarRollos } from './tresmf'
+import './tresmf.css'
+
+function Importar3mf({ rollos, onAplicar }) {
+  const [placas, setPlacas] = useState(null), [msg, setMsg] = useState(null), [busy, setBusy] = useState(false)
+  const aplicar = p => {
+    const a = asignarRollos(p.filamentos, rollos)
+    const sin = a.filter(x => !x.rollo), otro = a.filter(x => x.otroTipo)
+    onAplicar(p, a.filter(x => x.rollo))
+    setPlacas(null)
+    setMsg({ ok: true, t: `Importado: ${fmtDur(p.minutos)} (laminado ${Math.floor(p.segundos / 60)} min ${Math.round(p.segundos % 60)} s), ${fmtG(p.gramos)} y ${a.length} ${a.length === 1 ? 'filamento' : 'filamentos'}.${otro.length ? ` Sin rollo activo de ${[...new Set(otro.flatMap(x => x.filamentos.map(f => f.tipo)))].join(', ')}: revisa los rollos.` : ''}${sin.length ? ' Agrega tus rollos en Filamento para ligarlos.' : ''}` })
+  }
+  const abrir = async e => {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    setBusy(true); setMsg(null); setPlacas(null)
+    try { const ps = await leer3mf(await f.arrayBuffer(), f.name); ps.length === 1 ? aplicar(ps[0]) : setPlacas(ps) } catch (err) { setMsg({ ok: false, t: err.message }) }
+    setBusy(false)
+  }
+  return (
+    <div className="imp3mf">
+      <label className="btn"><Icon n="subir" s={18} />{busy ? 'Leyendo…' : 'Importar .3mf'}<input type="file" accept=".3mf" hidden onChange={abrir} disabled={busy} /></label>
+      <small>Proyecto laminado de Bambu Studio: llena nombre, tiempo, gramos y rollos.</small>
+      {placas && (
+        <div className="imp3mf-placas" role="group" aria-label="Elige la placa">
+          <b>Este archivo tiene {placas.length} placas. ¿Cuál vas a imprimir?</b>
+          {placas.map(p => (
+            <button type="button" key={p.indice} className="btn" onClick={() => aplicar(p)}>
+              Placa {p.indice}<small>{fmtDur(p.minutos)} · {fmtG(p.gramos)}</small>
+              <span className="imp3mf-col">{p.filamentos.map(x => <i key={x.id} style={{ background: x.color }} title={`${x.tipo} ${x.color}`} />)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {msg && <p className={`aviso${msg.ok ? '' : ' warn'}`} role={msg.ok ? 'status' : 'alert'}>{msg.t}</p>}
+    </div>
+  )
+}
 
 function Chips({ placa, idx, onAbrirPedido }) {
   const l = placa.items.map(x => ({ ...x, ...idx.get(x.item_id) })).filter(x => x.pedido)
@@ -170,6 +208,12 @@ function FormPlaca({ placa, datos, onGuardar, onBorrar, onCerrar }) {
   return (
     <Modal titulo={placa?.id ? 'Editar placa' : 'Nueva placa'} onClose={onCerrar} ancho={680}>
       <form onSubmit={guardar} className="form">
+        {!bloqueada && <Importar3mf rollos={datos.rollos || []} onAplicar={(p, a) => {
+          setF(v => ({ ...v, nombre: p.nombre.slice(0, 120), horas: Math.floor(p.minutos / 60), min: p.minutos % 60, gramos: Math.round(p.gramos * 100) / 100,
+            colores: (a.length ? a.map(x => `${x.rollo.color.toLowerCase()}${x.rollo.slot ? ` ${x.rollo.slot}` : ''}`) : p.filamentos.map(x => `${x.tipo} ${x.color}`)).join(' + ').slice(0, 300) }))
+          setFil(a.map(x => ({ rollo_id: x.rollo.id, gramos: String(x.g) })))
+          setManual(a.length > 1)
+        }} />}
         <label>Nombre / archivo<input required maxLength={120} value={f.nombre} onChange={set('nombre')} autoFocus placeholder="12_P45_rojo_resto" /></label>
         <label>Colores y slots del AMS<input maxLength={300} value={f.colores} onChange={set('colores')} placeholder="rojo A2 + blanco A3" /></label>
         <div className="tres">
