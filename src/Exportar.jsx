@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import './negocio.css'
 import { cobradoPorMes, costoPedido, hoyISO, mesDe, mesDeFecha, mesLabel, netoPedido, num, resumen, totalPedido } from './calc'
-import { gastosPorCategoria } from './negocio'
+import { cuotasDe, gastosPorCategoria } from './negocio'
 import { Icon, Modal } from './ui'
 
 const fechaTxt = f => (f ? (f.length === 10 ? f : new Date(f).toLocaleDateString('sv-SE')) : '')
@@ -27,11 +27,11 @@ export function hojas(datos, valor) {
 
   const filasPag = pagos.map(g => [fechaTxt(g.fecha), limpio(nombre(g.pedido_id)), g.forma, num(g.monto), g.nota || ''])
   const pagosH = [['Fecha', 'Pedido', 'Forma', 'Monto', 'Nota'], ...filasPag, ['Total', '', '', sum(filasPag, 3), '']]
-  const filasGas = gastos.map(g => [g.fecha, g.concepto, g.categoria, num(g.monto), g.nota || ''])
-  const gastosH = [['Fecha', 'Concepto', 'Categoría', 'Monto', 'Nota'], ...filasGas, ['Total', '', '', sum(filasGas, 3), '']]
+  const filasGas = gastos.map(g => [g.fecha, g.concepto, g.categoria, num(g.monto), num(g.meses, 1), g.forma || '', g.nota || ''])
+  const gastosH = [['Fecha', 'Concepto', 'Categoría', 'Monto total', 'Meses', 'Tarjeta o forma', 'Nota'], ...filasGas, ['Total', '', '', sum(filasGas, 3), '', '', '']]
 
   const r = resumen({ ...datos, pedidos: peds }), cob = cobradoPorMes(datos), gas = {}
-  for (const g of gastos) { const k = mesDeFecha(g.fecha); gas[k] = (gas[k] || 0) + num(g.monto) }
+  for (const g of datos.gastos || []) for (const c of cuotasDe(g)) gas[c.k] = (gas[c.k] || 0) + c.monto
   const claves = valor.length === 4 ? Array.from({ length: 12 }, (_, i) => `${valor}-${String(i + 1).padStart(2, '0')}`) : [valor]
   const porMes = claves.map(k => { const m = r.meses.find(x => x.k === k); const c = cob[k] || 0, g = gas[k] || 0; return [mesLabel(k), r2(m?.ingresos || 0), r2(m?.costos || 0), r2(m?.ganancia || 0), r2(c), r2(g), r2(c - g)] })
   const tot = i => porMes.reduce((s, f) => s + f[i], 0)
@@ -42,7 +42,7 @@ export function hojas(datos, valor) {
     ...porMes, ['Total', tot(1), tot(2), tot(3), tot(4), tot(5), tot(6)], [],
     [`Pedidos no cancelados: ${act.length}`], ['Por cobrar (de esos pedidos, hoy)', porCobrar], [],
     ['Gastos por categoría', 'Monto'], ...gastosPorCategoria(gastos).map(x => [x.nombre, x.valor]), [],
-    ['Ingresos = total de los pedidos menos lo condonado; se ubican en el mes de entrega. Cobrado = pagos por su fecha real (sin pedidos cancelados ni pasar del neto). Ganancia real = cobrado − gastos.'],
+    ['Ingresos = total de los pedidos menos lo condonado; se ubican en el mes de entrega. Cobrado = pagos por su fecha real (sin pedidos cancelados ni pasar del neto). Ganancia real = cobrado − gastos (las compras a meses cuentan por mensualidad).'],
   ]
   return { Pedidos: pedidos, Pagos: pagosH, Gastos: gastosH, Resumen: resumenH, conteo: { pedidos: peds.length, pagos: pagos.length, gastos: gastos.length } }
 }

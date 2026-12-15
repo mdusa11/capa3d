@@ -161,12 +161,12 @@ function Meses({ meses, series = SERIES_MES, etiqueta = 'Ingresos, costos y gana
   )
 }
 
-export default function Finanzas({ datos, onNuevo }) {
-  const [tab, setTab] = useState('resumen'), [exp, setExp] = useState(false)
+export default function Finanzas({ datos, onNuevo, tabInicial = 'resumen' }) {
+  const [tab, setTab] = useState(tabInicial), [exp, setExp] = useState(false)
   return (
     <div>
       <div className="enc">
-        <div><h1>Finanzas</h1><p className="sub">{tab === 'resumen' ? 'Sin contar pedidos cancelados' : tab === 'tiempos' ? 'Cuántos días tardas en entregar de verdad' : 'Lo que gastas para sacar los pedidos'}</p></div>
+        <div><h1>Finanzas</h1><p className="sub">{tab === 'resumen' ? 'Sin contar pedidos cancelados' : tab === 'tiempos' ? 'Cuántos días tardas en entregar de verdad' : 'Lo que gastas, de contado y a meses'}</p></div>
         <div className="enc-acc">
           <div className="seg" role="tablist" aria-label="Sección">
             {[['resumen', 'Resumen'], ['gastos', 'Gastos'], ['tiempos', 'Tiempos']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}

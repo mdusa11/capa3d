@@ -21,11 +21,12 @@ import Etiquetas from './Etiquetas'
 import { solicitudesNuevas } from './extras2'
 
 const NAV = [['hoy', 'Hoy'], ['tablero', 'Tablero'], ['cola', 'Cola'], ['productos', 'Productos'], ['finanzas', 'Finanzas'], ['filamento', 'Filamento']]
+const GAS = ['gastos', 'Gastos']
 const ENT = ['entregas', 'Entregas']
 const AJ = ['ajustes', 'Ajustes']
 const COT = ['cotizar', 'Cotizar']
 const CLI = ['clientes', 'Clientes']
-const VISTAS = new Set([...NAV, ENT, AJ, COT, CLI].map(([k]) => k))
+const VISTAS = new Set([...NAV, ENT, AJ, COT, CLI, GAS].map(([k]) => k))
 const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
 
@@ -156,7 +157,7 @@ export default function App() {
     <div className="app">
       <aside className="lateral">
         <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
-        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3), CLI, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)} aria-description={k === 'cotizar' && nSol > 0 ? `${nSol} solicitudes nuevas` : undefined}><Icon n={k} />{t}{k === 'cotizar' && nSol > 0 && <em className="cuenta" aria-hidden="true">{nSol}</em>}</button>)}</nav>
+        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3, 5), GAS, ...NAV.slice(5), CLI, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)} aria-description={k === 'cotizar' && nSol > 0 ? `${nSol} solicitudes nuevas` : undefined}><Icon n={k} />{t}{k === 'cotizar' && nSol > 0 && <em className="cuenta" aria-hidden="true">{nSol}</em>}</button>)}</nav>
         <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
       </aside>
       <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'clientes' ? ' on' : ''}`} onClick={() => setVista('clientes')} aria-label="Clientes" aria-current={vista === 'clientes' ? 'page' : undefined}><Icon n="clientes" s={22} /></button><button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-description={nSol > 0 ? `${nSol} solicitudes nuevas` : undefined} aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} />{nSol > 0 && <em className="cuenta cuenta-ico" aria-hidden="true">{nSol}</em>}</button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
@@ -172,7 +173,8 @@ export default function App() {
               onEstado={(id, e) => op(() => api.estadoCotizacion(clave, id, e), `Cotización ${e.toLowerCase()}`)} onBorrar={id => op(() => api.borrarCotizacion(clave, id), 'Cotización borrada')} />}
             {vista === 'entregas' && <Entregas datos={datos} onAbrir={abrir} onNuevo={() => setForm({})} />}
             {vista === 'productos' && <Productos datos={datos} onGuardar={p => op(() => api.guardarProducto(clave, p), 'Producto guardado')} onBorrar={id => op(() => api.borrarProducto(clave, id), 'Producto borrado')} />}
-            {vista === 'finanzas' && <Finanzas datos={datos} onNuevo={() => setForm({})} />}
+            {vista === 'finanzas' && <Finanzas key="fin" datos={datos} onNuevo={() => setForm({})} />}
+            {vista === 'gastos' && <Finanzas key="gas" tabInicial="gastos" datos={datos} onNuevo={() => setForm({})} />}
             {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
               onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
             {vista === 'clientes' && <Clientes datos={datos} onAbrir={abrir} />}
@@ -182,7 +184,7 @@ export default function App() {
           </motion.div>
         )}
       </main>
-      <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k || (k === 'hoy' && vista === 'entregas') ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
+      <nav className="inferior">{NAV.map(([k, t]) => <button key={k} className={vista === k || (k === 'hoy' && vista === 'entregas') || (k === 'finanzas' && vista === 'gastos') ? 'on' : ''} onClick={() => setVista(k)}><Icon n={k} s={22} /><span>{t}</span></button>)}</nav>
       <AnimatePresence>
         {etiquetas && <Etiquetas key="etq" peds={etiquetas} onCerrar={() => setEtiquetas(null)} />}
         {ped && !form && !etiquetas && <Detalle key="det" ped={ped} datos={datos} foco={foco} onPago={pagar} onCondonar={condonar} onCerrar={() => setDetalle(null)} onEstado={estado} onAvance={avance} onAvancePieza={avancePieza} onEditar={p => setForm(p)} onDuplicar={duplicar} onEtiqueta={p => setEtiquetas([p])}

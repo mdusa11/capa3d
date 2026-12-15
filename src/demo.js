@@ -69,11 +69,12 @@ export function crearDemo() {
     ...pg(6, [[3, 300, 'Transferencia', 'Anticipo']]), ...pg(9, [[40, 400, 'Efectivo', 'Anticipo'], [34, 480]]), ...pg(10, [[62, 1350, 'Transferencia']]),
     ...pg(12, [[96, 1300]]), ...pg(13, [[128, 700, 'Transferencia', 'Anticipo'], [125, 770]]),
   ]
-  const G = (dias, concepto, categoria, monto, nota = null) => ({ id: uid(), fecha: iso(new Date(Date.now() - dias * 864e5)), concepto, categoria, monto, nota, creado: hace(dias) })
+  const G = (dias, concepto, categoria, monto, nota = null, meses = 1, forma = null) => ({ id: uid(), fecha: iso(new Date(Date.now() - dias * 864e5)), concepto, categoria, monto, nota, meses, forma, creado: hace(dias) })
   d.gastos = [
     G(3, 'PLA rojo eSun 1 kg', 'Filamento', 380), G(9, 'Boquilla 0.4 mm y repuesto', 'Refacciones', 185), G(20, 'PLA blanco Bambu Lab', 'Filamento', 350), G(26, 'Anuncio en Instagram', 'Publicidad', 250),
     G(30, 'Recibo de luz (parte de la impresora)', 'Luz', 320), G(33, 'Envío a Guadalajara', 'Envíos', 140), G(45, 'Lijas, pegamento y pinzas', 'Herramientas', 95), G(62, 'Recibo de luz (parte de la impresora)', 'Luz', 290),
     G(70, 'PETG azul Overture', 'Filamento', 450), G(95, 'PLA café y negro', 'Filamento', 730, 'Dos rollos'), G(100, 'Envíos de noviembre', 'Envíos', 110), G(128, 'Cama PEI de repuesto', 'Refacciones', 420),
+    G(75, 'Impresora y AMS lite', 'Equipo', 9600, null, 12, 'Tarjeta Nu'), G(40, 'Secadora de filamento', 'Equipo', 1350, null, 3, 'Tarjeta Nu'), G(250, 'Herramientas de acabado', 'Herramientas', 900, null, 3, 'BBVA'),
   ]
   const FG = (bg, c1, c2) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><rect x="18" y="62" width="84" height="40" rx="10" fill="${c1}"/><rect x="30" y="34" width="60" height="38" rx="12" fill="${c2}"/><circle cx="60" cy="24" r="8" fill="#fff"/></svg>`)
   d.galeria = [
@@ -194,7 +195,7 @@ export function crearDemo() {
     guardarGasto: async (_, g) => {
       if (!g.concepto?.trim()) return demora({ error: 'concepto' })
       if (!(num(g.monto) > 0)) return demora({ error: 'monto' })
-      const id = g.id || uid(), n = { id, fecha: g.fecha || iso(new Date()), concepto: g.concepto.trim(), categoria: g.categoria || 'Otro', monto: num(g.monto), nota: g.nota || null, creado: new Date().toISOString() }
+      const id = g.id || uid(), n = { id, fecha: g.fecha || iso(new Date()), concepto: g.concepto.trim(), categoria: g.categoria || 'Otro', monto: num(g.monto), nota: g.nota || null, meses: Math.max(1, num(g.meses, 1)), forma: g.forma || null, creado: new Date().toISOString() }
       const i = d.gastos.findIndex(x => x.id === id)
       i < 0 ? d.gastos.push(n) : (d.gastos[i] = { ...d.gastos[i], ...n, creado: d.gastos[i].creado })
       return demora({ ok: true, id })
