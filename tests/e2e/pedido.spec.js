@@ -102,7 +102,7 @@ test.describe('pedido: crear y editar', () => {
     await dialogo(page).getByRole('button', { name: 'Editar' }).click()
     const f = dialogo(page)
     await expect(f).toHaveAccessibleName('Editar pedido')
-    await expect(f.getByRole('combobox', { name: 'Cliente' })).toHaveValue('Pedido 5 - Sofi')
+    await expect(f.getByLabel('Nombre del pedido')).toHaveValue('Pedido 5 - Sofi')
     await f.getByLabel('Cantidad', { exact: true }).first().fill('4')
     await f.getByLabel('Notas').fill('Nota de QA')
     await f.getByRole('button', { name: 'Guardar' }).click()
@@ -114,12 +114,25 @@ test.describe('pedido: crear y editar', () => {
     await expect(totalDe(det)).toHaveText(`$${4 * 140 + 120}`)
   })
 
-  test('el formulario no guarda sin cliente', async ({ page }) => {
+  test('renombrar el pedido no desliga al cliente', async ({ page }) => {
+    await abrirApp(page)
+    await nuevoPedido(page)
+    const d = dialogo(page)
+    const cli = d.getByRole('combobox', { name: 'Cliente' })
+    await cli.fill('valer')
+    await opcion(page, 'Valeria').click()
+    await expect(d.getByLabel('Nombre del pedido')).toHaveValue('Valeria')
+    await d.getByLabel('Nombre del pedido').fill('Pedido QA - Alex regalo')
+    await expect(cli).toHaveValue('Valeria')
+    await expect(d.getByText('Cliente guardado', { exact: true })).toBeVisible()
+  })
+
+  test('el formulario no guarda sin nombre del pedido', async ({ page }) => {
     await abrirApp(page)
     await nuevoPedido(page)
     const d = dialogo(page)
     await d.getByRole('button', { name: 'Guardar' }).click()
     await expect(d).toBeVisible()
-    expect(await d.getByRole('combobox', { name: 'Cliente' }).evaluate(e => e.validity.valueMissing)).toBe(true)
+    expect(await d.getByLabel('Nombre del pedido').evaluate(e => e.validity.valueMissing)).toBe(true)
   })
 })
