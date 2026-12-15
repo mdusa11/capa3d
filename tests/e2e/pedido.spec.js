@@ -121,7 +121,7 @@ test.describe('pedido: crear y editar', () => {
     const cli = d.getByRole('combobox', { name: 'Cliente' })
     await cli.fill('valer')
     await opcion(page, 'Valeria').click()
-    await expect(d.getByLabel('Nombre del pedido')).toHaveValue('Valeria')
+    await expect(d.getByLabel('Nombre del pedido')).toHaveValue(/^Pedido \d+ - Valeria$/)
     await d.getByLabel('Nombre del pedido').fill('Pedido QA - Alex regalo')
     await expect(cli).toHaveValue('Valeria')
     await expect(d.getByText('Cliente guardado', { exact: true })).toBeVisible()
@@ -131,8 +131,28 @@ test.describe('pedido: crear y editar', () => {
     await abrirApp(page)
     await nuevoPedido(page)
     const d = dialogo(page)
+    await d.getByLabel('Nombre del pedido').fill('')
     await d.getByRole('button', { name: 'Guardar' }).click()
     await expect(d).toBeVisible()
     expect(await d.getByLabel('Nombre del pedido').evaluate(e => e.validity.valueMissing)).toBe(true)
+  })
+
+  test('el pedido nuevo trae el siguiente número y agrega al cliente', async ({ page }) => {
+    await abrirApp(page)
+    const sig = 14
+    await nuevoPedido(page)
+    const d = dialogo(page)
+    const nom = d.getByLabel('Nombre del pedido')
+    await expect(nom).toHaveValue(`Pedido ${sig} - `)
+    await nom.pressSequentially('Muñecos')
+    await d.getByRole('combobox', { name: 'Cliente' }).fill('valer')
+    await opcion(page, 'Valeria').click()
+    await expect(nom).toHaveValue(`Pedido ${sig} - Muñecos - Valeria`)
+  })
+
+  test('la tarjeta del tablero muestra el cliente ligado', async ({ page }) => {
+    await abrirApp(page)
+    await irA(page, 'Tablero')
+    await expect(page.locator('.tarjeta', { hasText: 'Pedido 10 - Nora' }).locator('.t-cli')).toHaveText('Nora')
   })
 })

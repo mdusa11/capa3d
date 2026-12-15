@@ -3,7 +3,8 @@ import { FLUJO, ESTADOS, COLOR, avance, estadoPago, fechaLarga, porEntrega, prin
 import { Icon, Estado, Alerta, Vacio, Foto, motion, AnimatePresence, useAncho } from './ui'
 import { Anillo } from './fx'
 
-function Tarjeta({ p, productos, onAbrir, onEstado }) {
+function Tarjeta({ p, productos, clientes, onAbrir, onEstado }) {
+  const cli = clientes?.find(c => c.id === p.cliente_id)?.nombre
   const av = avance(p), ep = estadoPago(p), pr = principalDe(p, productos)
   const i = ESTADOS.indexOf(p.estado)
   const prev = i > 0 && i <= 3 ? ESTADOS[i - 1] : null
@@ -21,6 +22,7 @@ function Tarjeta({ p, productos, onAbrir, onEstado }) {
         </div>
         <div className="t-info">
           <div className="t-fila"><h3>{p.cliente}</h3><Alerta ped={p} /></div>
+          {cli && <p className="t-cli"><Icon n="clientes" s={14} />{cli}</p>}
           <p className="t-res">{resumen || 'Sin renglones'}</p>
           <span className="t-fecha">{fechaLarga(p.entrega)}</span>
         </div>
@@ -85,7 +87,7 @@ export default function Tablero({ datos, onAbrir, onEstado, onNuevo, onCotizar, 
               {!movil && <header className="col-cab"><Estado e={e} /><b>{lista.length}</b></header>}
               <div className="col-lista">
                 <AnimatePresence initial={false}>
-                  {lista.map(p => <Tarjeta key={p.id} p={p} productos={datos.productos} onAbrir={onAbrir} onEstado={onEstado} />)}
+                  {lista.map(p => <Tarjeta key={p.id} p={p} productos={datos.productos} clientes={datos.clientes} onAbrir={onAbrir} onEstado={onEstado} />)}
                 </AnimatePresence>
                 {!lista.length && <p className="col-vacia">{movil ? 'Sin pedidos en este estado' : 'Suelta un pedido aquí'}</p>}
               </div>

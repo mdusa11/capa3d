@@ -350,7 +350,7 @@ test.describe('duplicar', () => {
     await dialogo(page).getByRole('button', { name: 'Duplicar' }).click()
     await expect(page.getByRole('dialog', { name: 'Duplicar pedido' })).toBeVisible()
     const d = page.getByRole('dialog', { name: 'Duplicar pedido' }); await esperaEstable(page)
-    await expect(d.getByLabel('Nombre del pedido')).toHaveValue('Pedido 1 - Valeria')
+    await expect(d.getByLabel('Nombre del pedido')).toHaveValue('Pedido 14 - Valeria')
     await expect(d.getByLabel('Fecha de entrega')).toHaveValue('')
     await expect(d.getByLabel('Estado')).toHaveValue('Pendiente')
     await expect(d.getByLabel('Anticipo (MXN)')).toHaveValue('0'); await expect(d.getByLabel('Pagado (MXN)')).toHaveValue('0')

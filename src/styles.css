@@ -744,3 +744,5 @@ button.slot:hover { border-color: var(--borde); }
 .tt-cab { font-size: .72rem; color: var(--texto2); text-transform: uppercase; letter-spacing: .03em; }
 .tt-n { overflow-wrap: anywhere; font-weight: 500; }
 @media (max-width: 559px) { .tt-fila { grid-template-columns: minmax(0, 1.6fr) .9fr 1fr 1fr 1fr; font-size: .8rem; gap: 4px; } }
+.t-cli { display: flex; align-items: center; gap: 5px; margin: 1px 0 2px; font-size: .84rem; font-weight: 600; color: var(--naranja); min-width: 0; }
+.t-cli svg { flex: none; }

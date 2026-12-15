@@ -144,8 +144,21 @@ const toForm = p => ({
   items: p?.items?.length ? p.items.map(i => ({ ...i, _k: i.id || Math.random(), personalizacion: i.personalizacion || '', precio_unitario: i.precio_unitario ?? '', piezas: aForm(i.piezas) })) : [nuevoItem()],
 })
 
+export const siguienteNumero = pedidos => 1 + Math.max(0, ...pedidos.map(p => +((p.cliente || '').match(/^\s*pedido\s*(\d+)/i)?.[1] || 0)))
+const RE_NUM = /^\s*pedido\s*\d+\s*-?\s*/i
+const conCliente = (nombre, nuevo, viejo) => {
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (viejo && new RegExp(`\\s*-?\\s*${esc(viejo)}\\s*$`, 'i').test(nombre)) nombre = nombre.replace(new RegExp(`\\s*-?\\s*${esc(viejo)}\\s*$`, 'i'), '')
+  if (!nuevo || nombre.toLowerCase().includes(nuevo.toLowerCase())) return nombre
+  return `${nombre.trim().replace(/\s*-$/, '')} - ${nuevo}`
+}
+
 export function Formulario({ ped, datos, onGuardar, onCerrar }) {
-  const [f, setF] = useState(() => { const b = toForm(ped); return { ...b, clienteTxt: (datos.clientes || []).find(c => c.id === b.cliente_id)?.nombre || '' } })
+  const [f, setF] = useState(() => {
+    const b = toForm(ped), clienteTxt = (datos.clientes || []).find(c => c.id === b.cliente_id)?.nombre || ''
+    if (!ped?.id) { const pre = `Pedido ${siguienteNumero(datos.pedidos)} - `; b.cliente = b.cliente ? pre + b.cliente.replace(RE_NUM, '') : pre }
+    return { ...b, clienteTxt }
+  })
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const setItem = (k, campo, v) => setF({ ...f, items: f.items.map(i => (i._k === k ? { ...i, [campo]: v, ...(campo === 'cantidad' ? { piezas: i.piezas.map(z => (z._por ? { ...z, cantidad: z._por * Math.max(1, num(v, 1)) } : z)) } : {}) } : i)) })
@@ -171,8 +184,8 @@ export function Formulario({ ped, datos, onGuardar, onCerrar }) {
     <Modal titulo={ped?.id ? 'Editar pedido' : ped?.duplicado ? 'Duplicar pedido' : 'Nuevo pedido'} onClose={onCerrar} ancho={720}>
       <form onSubmit={guardar} className="form">
         <div className="dos">
-          <label>Nombre del pedido<input required maxLength={120} placeholder="Pedido 13 - Alex" value={f.cliente} onChange={set('cliente')} autoFocus={!ped?.id} /></label>
-          <ClienteCombo datos={datos} texto={f.clienteTxt} clienteId={f.cliente_id} placeholder="Busca o crea un cliente" onCambio={c => setF(x => ({ ...x, clienteTxt: c.cliente, cliente_id: c.cliente_id, cliente: x.cliente.trim() ? x.cliente : (c.cliente_id ? c.cliente : x.cliente), telefono: c.tel && !x.telefono ? c.tel : x.telefono }))} />
+          <label>Nombre del pedido<input required maxLength={120} placeholder="Pedido 18 - Muñecos - Alex" value={f.cliente} onChange={set('cliente')} autoFocus={!ped?.id} /></label>
+          <ClienteCombo datos={datos} texto={f.clienteTxt} clienteId={f.cliente_id} placeholder="Busca o crea un cliente" onCambio={c => setF(x => ({ ...x, clienteTxt: c.cliente, cliente_id: c.cliente_id, cliente: c.cliente_id ? conCliente(x.cliente, c.cliente, x.cliente_id && x.clienteTxt) : x.cliente, telefono: c.tel && !x.telefono ? c.tel : x.telefono }))} />
           <label>Teléfono (opcional)<input type="tel" maxLength={40} value={f.telefono} onChange={set('telefono')} /></label>
           <label>Fecha de entrega<input type="date" value={f.entrega} onChange={set('entrega')} />
             {sug && f.entrega !== sug.fecha && <small>Sugerida: {fechaLarga(sug.fecha)} (según tus entregas y la cola). <button type="button" className="link" onClick={() => setF(x => ({ ...x, entrega: sug.fecha }))}>Usar</button></small>}
