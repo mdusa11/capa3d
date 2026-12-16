@@ -114,4 +114,18 @@ test.describe('productos', () => {
     await expect(d.locator('.foto-campo small')).not.toHaveText('Se guarda reducida (máx. 480 px).')
     await expect(d.locator('img.foto-prev')).toHaveCount(0)
   })
+  test('pegar una captura con Ctrl/⌘ V pone la foto del producto', async ({ page }) => {
+    await aProductos(page)
+    await nuevo(page)
+    const d = dialogo(page)
+    await d.getByLabel('Nombre', { exact: true }).focus()
+    const b64 = pngPrueba().toString('base64')
+    await page.evaluate(b64 => {
+      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), dt = new DataTransfer()
+      dt.items.add(new File([bin], 'captura.png', { type: 'image/png' }))
+      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    }, b64)
+    await expect(d.locator('img.foto-prev')).toHaveAttribute('src', /^data:image\//)
+    await expect(d).toContainText('Foto lista')
+  })
 })

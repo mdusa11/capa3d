@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { costoProducto, gananciaProducto, margen, mxn, num, fotoDe } from './calc'
 import { reducirFoto } from './foto'
 import { PiezasEditor, aApi, aForm } from './Piezas'
@@ -12,25 +12,47 @@ function FotoCampo({ f, setF }) {
   const [msg, setMsg] = useState('')
   const [lee, setLee] = useState(false)
   const src = f.foto_data || f.foto || null
-  const elegir = async e => {
-    const file = e.target.files?.[0]; e.target.value = ''
-    if (!file) return
+  const usar = async file => {
     setLee(true); setMsg('')
-    try { const d = await reducirFoto(file); setF(x => ({ ...x, foto_data: d, foto: '' })) }
+    try { const d = await reducirFoto(file); setF(x => ({ ...x, foto_data: d, foto: '' })); setMsg('Foto lista. Guarda el producto para conservarla.') }
     catch (err) { setMsg(err.message) }
     setLee(false)
   }
+  const elegir = e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) usar(file) }
+  // Ctrl/⌘ V con una captura en el portapapeles, estando el formulario abierto.
+  useEffect(() => {
+    const f = e => {
+      const img = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile()
+      if (!img) return
+      const enTexto = e.target.closest?.('input, textarea') && e.clipboardData.types.includes('text/plain')
+      if (enTexto) return
+      e.preventDefault(); usar(img)
+    }
+    document.addEventListener('paste', f)
+    return () => document.removeEventListener('paste', f)
+  })
+  const pegar = async () => {
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        const t = it.types.find(x => x.startsWith('image/'))
+        if (t) { const b = await it.getType(t); return usar(new File([b], 'captura', { type: t })) }
+      }
+      setMsg('No hay ninguna imagen copiada')
+    } catch { setMsg('No se pudo leer el portapapeles: usa Ctrl V o ⌘ V') }
+  }
+  const soltar = e => { e.preventDefault(); const file = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith('image/')); if (file) usar(file) }
   return (
-    <div className="foto-campo">
+    <div className="foto-campo" onDragOver={e => e.preventDefault()} onDrop={soltar}>
       <Foto src={src} cls="foto-prev" />
       <div className="foto-acc">
         <span className="foto-t">Foto del producto</span>
         <div className="foto-bot">
           <label className="btn"><Icon n="camara" s={18} />Tomar foto<input type="file" accept="image/*" capture="environment" onChange={elegir} hidden /></label>
           <label className="btn"><Icon n="subir" s={18} />Subir foto<input type="file" accept="image/*" onChange={elegir} hidden /></label>
+          {navigator.clipboard?.read && <button type="button" className="btn" onClick={pegar}><Icon n="copiar" s={18} />Pegar</button>}
           {src && <button type="button" className="btn peligro" onClick={() => setF(x => ({ ...x, foto_data: '', foto: '' }))}><Icon n="basura" s={18} />Quitar</button>}
         </div>
-        <small>{lee ? 'Reduciendo…' : msg || 'Se guarda reducida (máx. 480 px).'}</small>
+        <small aria-live="polite">{lee ? 'Reduciendo…' : msg || `También puedes pegar una captura (${/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ V' : 'Ctrl V'}) o arrastrarla aquí. Se guarda reducida (máx. 480 px).`}</small>
       </div>
     </div>
   )
