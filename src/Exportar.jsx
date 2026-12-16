@@ -27,8 +27,8 @@ export function hojas(datos, valor) {
 
   const filasPag = pagos.map(g => [fechaTxt(g.fecha), limpio(nombre(g.pedido_id)), g.forma, num(g.monto), g.nota || ''])
   const pagosH = [['Fecha', 'Pedido', 'Forma', 'Monto', 'Nota'], ...filasPag, ['Total', '', '', sum(filasPag, 3), '']]
-  const filasGas = gastos.map(g => [g.fecha, g.concepto, g.categoria, num(g.monto), num(g.meses, 1), g.forma || '', g.nota || ''])
-  const gastosH = [['Fecha', 'Concepto', 'Categoría', 'Monto total', 'Meses', 'Tarjeta o forma', 'Nota'], ...filasGas, ['Total', '', '', sum(filasGas, 3), '', '', '']]
+  const filasGas = gastos.map(g => [g.fecha, g.concepto, g.categoria, num(g.monto), num(g.meses, 1), (g.primer_pago || g.fecha).slice(0, 7), g.forma || '', g.nota || ''])
+  const gastosH = [['Fecha', 'Concepto', 'Categoría', 'Monto total', 'Meses', 'Primer pago', 'Tarjeta o forma', 'Nota'], ...filasGas, ['Total', '', '', sum(filasGas, 3), '', '', '', '']]
 
   const r = resumen({ ...datos, pedidos: peds }), cob = cobradoPorMes(datos), gas = {}
   for (const g of datos.gastos || []) for (const c of cuotasDe(g)) gas[c.k] = (gas[c.k] || 0) + c.monto

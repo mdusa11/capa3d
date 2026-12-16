@@ -92,7 +92,7 @@
 a.btn { color: var(--tinta); text-decoration: none; }
 a.btn.primario { color: var(--naranja-t); }
 .gasto-campos2 { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 12px; }
-@media (min-width: 700px) { .gasto-campos2 { grid-template-columns: 1fr 2fr; } }
+@media (min-width: 700px) { .gasto-campos2 { grid-template-columns: 1fr 1fr 2fr; } }
 .gasto-form > .g-bot { margin-top: 12px; width: 100%; }
 @media (min-width: 700px) { .gasto-form > .g-bot { width: auto; } }
 .gasto-prev { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--sup2); color: var(--texto2); font-size: .9rem; }

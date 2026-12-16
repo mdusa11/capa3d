@@ -5,9 +5,9 @@ export const FORMAS = ['Efectivo', 'Transferencia', 'Tarjeta', 'Otro']
 export const CATS_GASTO = ['Filamento', 'Refacciones', 'Equipo', 'Empaque', 'Luz', 'Envíos', 'Herramientas', 'Publicidad', 'Otro']
 export const PLAZOS = [1, 3, 6, 9, 12, 18, 24]
 export const sumaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + +k.slice(5, 7) - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}` }
-// Mensualidades de un gasto: la primera en el mes de la compra; la última absorbe el redondeo.
+// Mensualidades de un gasto: la primera en el mes del primer pago (o de la compra); la última absorbe el redondeo.
 export const cuotasDe = g => {
-  const n = Math.max(1, Math.round(num(g.meses, 1))), total = num(g.monto), c = Math.floor(total / n * 100) / 100, k0 = mesDeFecha(g.fecha)
+  const n = Math.max(1, Math.round(num(g.meses, 1))), total = num(g.monto), c = Math.floor(total / n * 100) / 100, k0 = mesDeFecha(g.primer_pago || g.fecha)
   return Array.from({ length: n }, (_, i) => ({ k: sumaMes(k0, i), n: i + 1, de: n, monto: i === n - 1 ? Math.round((total - c * (n - 1)) * 100) / 100 : c }))
 }
 // Estado de una compra a meses al mes actual.

@@ -195,7 +195,7 @@ export function crearDemo() {
     guardarGasto: async (_, g) => {
       if (!g.concepto?.trim()) return demora({ error: 'concepto' })
       if (!(num(g.monto) > 0)) return demora({ error: 'monto' })
-      const id = g.id || uid(), n = { id, fecha: g.fecha || iso(new Date()), concepto: g.concepto.trim(), categoria: g.categoria || 'Otro', monto: num(g.monto), nota: g.nota || null, meses: Math.max(1, num(g.meses, 1)), forma: g.forma || null, creado: new Date().toISOString() }
+      const id = g.id || uid(), n = { id, fecha: g.fecha || iso(new Date()), concepto: g.concepto.trim(), categoria: g.categoria || 'Otro', monto: num(g.monto), nota: g.nota || null, meses: Math.max(1, num(g.meses, 1)), forma: g.forma || null, primer_pago: g.primer_pago || null, creado: new Date().toISOString() }
       const i = d.gastos.findIndex(x => x.id === id)
       i < 0 ? d.gastos.push(n) : (d.gastos[i] = { ...d.gastos[i], ...n, creado: d.gastos[i].creado })
       return demora({ ok: true, id })
