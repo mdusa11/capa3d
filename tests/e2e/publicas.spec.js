@@ -2,11 +2,46 @@ import { test, expect, sinProblemas } from './helpers.js'
 
 const wa = '5233555501' + '01'
 
+test.describe('catalogo.html: landing', () => {
+  test('secciones, navegación y preguntas', async ({ page }) => {
+    await page.goto('/catalogo.html?demo'); await page.getByRole('heading', { level: 1 }).waitFor()
+    for (const h of ['Catálogo', 'Cómo pedir', 'Trabajos entregados', '¿Tienes otra idea?', 'Preguntas frecuentes']) await expect(page.getByRole('heading', { level: 2, name: h })).toBeVisible()
+    await expect(page.locator('.collage img')).toHaveCount(4)
+    await page.getByRole('link', { name: 'Ver catálogo' }).click()
+    await expect(page).toHaveURL(/#catalogo$/)
+    await page.getByText('¿Cómo pago?').click()
+    await expect(page.getByText('No se paga en esta página')).toBeVisible()
+    expect(await page.getByRole('link', { name: 'Platícanos tu idea' }).getAttribute('href')).toContain(`https://wa.me/${wa}?text=`)
+    await sinProblemas(page, 'Landing')
+  })
+
+  test('sin WhatsApp: el pedido se manda como solicitud con teléfono', async ({ page }) => {
+    await page.goto('/catalogo.html?demo&sinwa'); await page.getByRole('heading', { level: 1 }).waitFor()
+    await expect(page.locator('a[href*="wa.me"]')).toHaveCount(0)
+    await page.locator('button.tarjeta', { hasText: 'Santa Claus' }).click()
+    const amp = page.getByRole('dialog', { name: 'Santa Claus' })
+    await expect(amp.getByRole('link', { name: /WhatsApp/ })).toHaveCount(0)
+    await amp.getByRole('button', { name: 'Agregar al pedido' }).click()
+    await page.locator('.barra-car').click()
+    const d = page.getByRole('dialog', { name: 'Mi pedido' })
+    await d.getByLabel('Tu nombre').fill('Ana')
+    await d.getByRole('button', { name: 'Enviar solicitud' }).click()
+    await expect(d.getByText(/Escribe un teléfono válido/)).toBeVisible()
+    expect(await page.evaluate(() => window.__solicitudes)).toBeUndefined()
+    await d.getByLabel('Tu teléfono').fill('33 5555 0188')
+    await d.getByLabel(/Acepto que me contacten/).check()
+    await sinProblemas(page, 'Carrito sin WhatsApp')
+    await d.getByRole('button', { name: 'Enviar solicitud' }).click()
+    await expect(d.getByText('Listo, recibimos tu solicitud')).toBeVisible()
+    expect(await page.evaluate(() => window.__solicitudes)).toEqual([{ acepta: true, nombre: 'Ana', telefono: '33 5555 0188', renglones: [{ producto_id: 'd2', cantidad: 1, personalizacion: null }] }])
+  })
+})
+
 test.describe('catalogo.html?demo', () => {
   test.beforeEach(async ({ page }) => { await page.goto('/catalogo.html?demo'); await page.getByRole('heading', { level: 1 }).waitFor() })
 
   test('carga con título, productos y se ve bien', async ({ page }) => {
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Catálogo Capa 3D')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Regalos y detalles impresos en 3D, con tu nombre.')
     await expect(page.locator('button.tarjeta')).toHaveCount(8)
     await sinProblemas(page, 'Catálogo')
   })

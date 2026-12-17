@@ -11,7 +11,7 @@ const ls = {
 }
 
 async function cargar() {
-  if (DEMO) return (await import('./catalogo-demo.js')).datosDemo
+  if (DEMO) { const { datosDemo } = await import('./catalogo-demo.js'); return new URLSearchParams(location.search).has('sinwa') ? { ...datosDemo, whatsapp: '' } : datosDemo }
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/capa3d_catalogo`, {
     method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' }, body: '{}',
   })
@@ -36,7 +36,7 @@ const Marca = ({ s = 32 }) => (
   </svg>
 )
 const Ico = ({ d, s = 20 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-const D = { x: 'M6 6l12 12M18 6L6 18', buscar: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5', bolsa: 'M5 8h14l-1 12H6zM9 8a3 3 0 016 0', mas: 'M12 5v14M5 12h14', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', menos: 'M5 12h14', caja: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5', wa: 'M4 20l1.3-4.2A8 8 0 1112 20a8 8 0 01-3.8-1zM9 9c0 3 3 6 6 6l1-2-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z' }
+const D = { x: 'M6 6l12 12M18 6L6 18', buscar: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5', bolsa: 'M5 8h14l-1 12H6zM9 8a3 3 0 016 0', mas: 'M12 5v14M5 12h14', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', menos: 'M5 12h14', caja: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5', flecha: 'M5 12h14M13 6l6 6-6 6', nombre: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', capas: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', chat: 'M4 5h16v11H9l-5 4z', idea: 'M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z', ig: 'M4 4h16v16H4zM12 16a4 4 0 100-8 4 4 0 000 8zM17 7h.01', wa: 'M4 20l1.3-4.2A8 8 0 1112 20a8 8 0 01-3.8-1zM9 9c0 3 3 6 6 6l1-2-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z' }
 
 const precioTxt = p => (p.precio != null ? `Desde ${mxn(p.precio)}` : 'Pregunta precio')
 const Foto = ({ p, cls }) => (p.foto ? <img className={cls} src={p.foto} alt={p.nombre} loading="lazy" /> : <span className={`${cls} sin`} aria-hidden="true"><Ico d={D.caja} s={40} /></span>)
@@ -70,7 +70,7 @@ function Ampliada({ p, wa, onCerrar, onAgregar }) {
           <p className="precio">{precioTxt(p)}</p>
           {p.descripcion && <p className="desc">{p.descripcion}</p>}
           {p.piezas?.length > 0 && <div className="incluye"><b>Incluye</b><ul>{p.piezas.map(z => <li key={z}>{z}</li>)}</ul></div>}
-          {wa && (
+          {(
             <>
               <label className="campo">¿A nombre de quién o con qué detalle? (opcional)
                 <input value={nota} maxLength={200} onChange={e => setNota(e.target.value)} placeholder="Nombres, colores…" />
@@ -83,7 +83,7 @@ function Ampliada({ p, wa, onCerrar, onAgregar }) {
                 </div>
                 <button className="btn" onClick={() => { onAgregar(p, c, nota.trim()); onCerrar() }}><Ico d={D.bolsa} s={18} />Agregar al pedido</button>
               </div>
-              <a className="btn primario ancho" href={`https://wa.me/${tel(wa)}?text=${encodeURIComponent(msj)}`} target="_blank" rel="noopener"><Ico d={D.wa} s={18} />Pedir por WhatsApp</a>
+              {wa && <a className="btn primario ancho" href={`https://wa.me/${tel(wa)}?text=${encodeURIComponent(msj)}`} target="_blank" rel="noopener"><Ico d={D.wa} s={18} />Pedir por WhatsApp</a>}
             </>
           )}
         </div>
@@ -128,7 +128,7 @@ const mensajeCarrito = items => ['Hola, quisiera pedir:', ...items.map(i => `•
 function Carrito({ items, wa, onCambio, onQuitar, onVaciar, onCerrar }) {
   const msj = mensajeCarrito(items), total = items.reduce((s, i) => s + i.cantidad, 0)
   const [c, setC] = useState({ nombre: '', telefono: '', acepta: false }), [estado, setEstado] = useState('')
-  const telOk = /^[0-9 ()+-]{7,20}$/.test(c.telefono.trim()), contacto = !!c.nombre.trim() || telOk
+  const telOk = /^[0-9 ()+-]{7,20}$/.test(c.telefono.trim()), contacto = wa ? !!c.nombre.trim() || telOk : telOk
   const valido = c.acepta && contacto && (!c.telefono.trim() || telOk)
   const enviar = async () => {
     if (!c.acepta) return
@@ -157,21 +157,22 @@ function Carrito({ items, wa, onCambio, onQuitar, onVaciar, onCerrar }) {
                 </li>
               ))}
             </ul>
-            <div className="msj"><small>Así se manda por WhatsApp</small><pre aria-label="Vista previa del mensaje">{msj}</pre></div>
+            {wa && <div className="msj"><small>Así se manda por WhatsApp</small><pre aria-label="Vista previa del mensaje">{msj}</pre></div>}
             <fieldset className="contacto">
-              <legend>Para que te contactemos (opcional)</legend>
+              <legend>{wa ? 'Para que te contactemos (opcional)' : 'Para que te contactemos'}</legend>
               <div className="contacto-campos">
                 <label className="campo">Tu nombre<input value={c.nombre} maxLength={80} autoComplete="name" onChange={e => { setC({ ...c, nombre: e.target.value }); setEstado('') }} /></label>
                 <label className="campo">Tu teléfono<input type="tel" inputMode="tel" value={c.telefono} maxLength={20} autoComplete="tel" onChange={e => { setC({ ...c, telefono: e.target.value }); setEstado('') }} /></label>
               </div>
               <label className="acepto"><input type="checkbox" checked={c.acepta} onChange={e => { setC({ ...c, acepta: e.target.checked }); setEstado('') }} />Acepto que me contacten para confirmar mi pedido</label>
-              {c.acepta && !valido && <small className="nota-contacto" role="status">Escribe tu nombre o un teléfono válido para que podamos contactarte.</small>}
+              {(c.acepta || estado === 'falta') && !valido && <small className="nota-contacto" role="status">{wa ? 'Escribe tu nombre o un teléfono válido para que podamos contactarte.' : 'Escribe un teléfono válido y marca la casilla para que podamos contactarte.'}</small>}
             </fieldset>
-            <a className="btn primario ancho" href={`https://wa.me/${tel(wa)}?text=${encodeURIComponent(msj)}`} target="_blank" rel="noopener" onClick={enviar}><Ico d={D.wa} s={18} />Enviar pedido por WhatsApp</a>
-            {estado === 'ok' && <p className="aviso-pago ok" role="status">Listo: también dejamos tu solicitud con nosotros.</p>}
-            {estado === 'error' && <p className="aviso-pago" role="status">No pudimos dejar tu solicitud, pero tu mensaje sí sale por WhatsApp.</p>}
+            {wa ? <a className="btn primario ancho" href={`https://wa.me/${tel(wa)}?text=${encodeURIComponent(msj)}`} target="_blank" rel="noopener" onClick={enviar}><Ico d={D.wa} s={18} />Enviar pedido por WhatsApp</a>
+              : <button className="btn primario ancho" disabled={estado === 'enviando' || estado === 'ok'} onClick={() => (valido ? enviar() : setEstado('falta'))}><Ico d={D.flecha} s={18} />{estado === 'enviando' ? 'Enviando…' : 'Enviar solicitud'}</button>}
+            {estado === 'ok' && <p className="aviso-pago ok" role="status">{wa ? 'Listo: también dejamos tu solicitud con nosotros.' : 'Listo, recibimos tu solicitud. Te escribimos pronto para confirmar.'}</p>}
+            {estado === 'error' && <p className="aviso-pago" role="status">{wa ? 'No pudimos dejar tu solicitud, pero tu mensaje sí sale por WhatsApp.' : 'No pudimos enviar tu solicitud. Inténtalo de nuevo en un momento.'}</p>}
             <button className="btn ancho" onClick={onVaciar}>Vaciar</button>
-            <p className="aviso-pago">No se paga aquí: te confirmamos precio y entrega por WhatsApp.</p>
+            <p className="aviso-pago">No se paga aquí: te confirmamos precio y entrega {wa ? 'por WhatsApp' : 'por mensaje'}.</p>
           </>
         )}
       </div>
@@ -186,7 +187,6 @@ export default function Catalogo() {
   const [carrito, setCarrito] = useState(ls.get)
   const intentar = () => { setError(false); setD(null); cargar().then(setD).catch(() => setError(true)) }
   useEffect(intentar, [])
-  useEffect(() => { if (d?.titulo) document.title = `${d.titulo} · Capa 3D` }, [d])
   useEffect(() => ls.set(carrito), [carrito])
 
   const productos = d?.productos || []
@@ -207,20 +207,57 @@ export default function Catalogo() {
   if (!d) return <div className="cargando" aria-label="Cargando"><span /><span /><span /></div>
   if (!d.activo) return <Estado titulo="Catálogo no disponible por ahora" texto="Estamos actualizando nuestros productos. Vuelve a intentarlo más tarde." />
 
+  const ig = d.instagram ? `https://instagram.com/${d.instagram}` : ''
+  const waIdea = wa ? `https://wa.me/${tel(wa)}?text=${encodeURIComponent('Hola, tengo una idea para una pieza en 3D:')}` : ''
+  const fotos = productos.filter(p => p.foto).slice(0, 4)
+
   return (
     <div className="pagina">
-      <header className="cab">
-        <div className="franja" aria-hidden="true"><i /><i /><i /></div>
-        <div className="cab-in">
-          <div className="marca"><Marca /><span>capa <em>3D</em></span></div>
-          <h1>{d.titulo}</h1>
-          {d.intro && <p className="intro">{d.intro}</p>}
-          {d.instagram && <a className="ig" href={`https://instagram.com/${d.instagram}`} target="_blank" rel="noopener">@{d.instagram}</a>}
+      <nav className="nav" aria-label="Secciones">
+        <div className="nav-in">
+          <a className="marca" href="#inicio" aria-label="Capa 3D, inicio"><Marca s={28} /><span>capa <em>3D</em></span></a>
+          <div className="nav-links"><a href="#catalogo">Catálogo</a><a href="#como">Cómo pedir</a>{d.galeria?.length > 0 && <a href="#trabajos">Trabajos</a>}<a href="#preguntas">Preguntas</a></div>
+          <a className="btn primario chico" href="#catalogo">Pedir</a>
+        </div>
+      </nav>
+
+      <header className="hero" id="inicio">
+        <div className="hero-in">
+          <div className="hero-txt">
+            <span className="hero-chip"><i />Impresión 3D personalizada</span>
+            <h1>Regalos y detalles impresos en 3D, <em>con tu nombre</em>.</h1>
+            <p className="intro">{d.intro || 'Esferas, figuras y llaveros que imprimimos pieza por pieza. Elige en el catálogo, dinos nombres y colores, y te lo hacemos.'}</p>
+            <div className="hero-cta">
+              <a className="btn primario grande" href="#catalogo">Ver catálogo<Ico d={D.flecha} s={18} /></a>
+              {wa ? <a className="btn grande" href={`https://wa.me/${tel(wa)}`} target="_blank" rel="noopener"><Ico d={D.wa} s={18} />WhatsApp</a>
+                : ig ? <a className="btn grande" href={ig} target="_blank" rel="noopener"><Ico d={D.ig} s={18} />@{d.instagram}</a>
+                : <a className="btn grande" href="#como">Cómo pedir</a>}
+            </div>
+            {productos.length > 0 && <p className="hero-dato"><b>{productos.length}</b> {productos.length === 1 ? 'diseño' : 'diseños'} en el catálogo{categorias.length > 1 ? ` · ${categorias.join(' · ')}` : ''}</p>}
+          </div>
+          {fotos.length >= 3 ? (
+            <div className={`collage n${fotos.length}`} aria-hidden="true">
+              {fotos.map((p, k) => <img key={p.id} src={p.foto} alt="" style={{ '--k': k }} />)}
+            </div>
+          ) : (
+            <div className="capas-arte" aria-hidden="true"><i /><i /><i /></div>
+          )}
         </div>
       </header>
-      <main className="cuerpo">
+
+      <section className="ventajas" aria-label="Por qué Capa 3D">
+        <div><Ico d={D.nombre} s={22} /><b>Con tu nombre</b><span>Cada pieza se personaliza: nombres, año o la frase que quieras.</span></div>
+        <div><Ico d={D.capas} s={22} /><b>Hecho por pedido</b><span>Imprimimos capa por capa solo lo que pides.</span></div>
+        <div><Ico d={D.chat} s={22} /><b>Trato directo</b><span>Te confirmamos precio y entrega antes de imprimir.</span></div>
+      </section>
+
+      <main className="cuerpo" id="catalogo">
+        <div className="sec-cab">
+          <h2>Catálogo</h2>
+          <p>Toca un diseño para verlo, agrégalo a tu pedido y mándalo cuando estés listo.</p>
+        </div>
         <div className="filtros">
-          <label className="buscar"><Ico d={D.buscar} s={18} /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar llaveros, letreros, Navidad…" aria-label="Buscar" /></label>
+          <label className="buscar"><Ico d={D.buscar} s={18} /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar esferas, figuras, llaveros…" aria-label="Buscar" /></label>
           {categorias.length > 0 && (
             <div className="cats" role="tablist" aria-label="Categorías">
               <button role="tab" aria-selected={!cat} className={!cat ? 'on' : ''} onClick={() => setCat('')}>Todo</button>
@@ -245,15 +282,58 @@ export default function Catalogo() {
               ))}
             </div>
           )}
-        {d.galeria?.length > 0 && <Galeria fotos={d.galeria} />}
-        {!wa && d.instagram && <p className="contacto-ig">¿Te gustó algo? Escríbenos por Instagram: <a href={`https://instagram.com/${d.instagram}`} target="_blank" rel="noopener">@{d.instagram}</a></p>}
-        <footer className="pie">{wa ? 'Pedidos y dudas por WhatsApp. Cada pieza se imprime y se personaliza al momento.' : ''}</footer>
       </main>
-      {wa && nCarrito > 0 && !abrirCarrito && !sel && (
+
+      <section className="como" id="como" aria-labelledby="como-t">
+        <div className="sec-in">
+          <h2 id="como-t">Cómo pedir</h2>
+          <ol className="pasos">
+            <li><span>1</span><b>Elige</b><p>Busca en el catálogo y agrega lo que te guste a tu pedido.</p></li>
+            <li><span>2</span><b>Personaliza</b><p>Escribe los nombres, colores o detalles de cada pieza.</p></li>
+            <li><span>3</span><b>Te confirmamos</b><p>{wa ? 'Mandas tu pedido por WhatsApp' : 'Nos dejas tu teléfono'} y te decimos precio final y fecha de entrega.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      {d.galeria?.length > 0 && <div className="sec-in" id="trabajos"><Galeria fotos={d.galeria} /></div>}
+
+      <section className="idea" aria-labelledby="idea-t">
+        <div className="idea-in">
+          <Ico d={D.idea} s={30} />
+          <div>
+            <h2 id="idea-t">¿Tienes otra idea?</h2>
+            <p>También hacemos piezas a la medida: llaveros, figuras, letreros o el regalo que se te ocurra. {waIdea || ig ? 'Cuéntanos y lo vemos contigo.' : 'Agrega lo más parecido a tu pedido y en los detalles cuéntanos tu idea.'}</p>
+          </div>
+          {waIdea ? <a className="btn blanco" href={waIdea} target="_blank" rel="noopener"><Ico d={D.wa} s={18} />Platícanos tu idea</a>
+            : ig ? <a className="btn blanco" href={ig} target="_blank" rel="noopener"><Ico d={D.ig} s={18} />Escríbenos</a> : null}
+        </div>
+      </section>
+
+      <section className="faq sec-in" id="preguntas" aria-labelledby="faq-t">
+        <h2 id="faq-t">Preguntas frecuentes</h2>
+        <details><summary>¿Puedo poner cualquier nombre?</summary><p>Sí. Al agregar una pieza escribe el nombre o la frase en los detalles. Si son varias piezas con nombres distintos, ponlos todos y te confirmamos antes de imprimir.</p></details>
+        <details><summary>¿Cuánto tarda mi pedido?</summary><p>Depende de cuántas piezas sean y de lo que tengamos en la impresora. Te damos la fecha de entrega al confirmar tu pedido.</p></details>
+        <details><summary>¿Puedo elegir los colores?</summary><p>Sí. Dinos qué colores quieres y te confirmamos cuáles tenemos disponibles.</p></details>
+        <details><summary>¿Cómo pago?</summary><p>No se paga en esta página. Primero te confirmamos el precio final y ahí acordamos el pago.</p></details>
+      </section>
+
+      <footer className="pie">
+        <div className="franja" aria-hidden="true"><i /><i /><i /></div>
+        <div className="pie-in">
+          <div className="marca"><Marca s={26} /><span>capa <em>3D</em></span></div>
+          <p>Cada pieza se imprime y se personaliza al momento.</p>
+          <div className="pie-links">
+            {wa && <a href={`https://wa.me/${tel(wa)}`} target="_blank" rel="noopener"><Ico d={D.wa} s={18} />WhatsApp</a>}
+            {ig && <a href={ig} target="_blank" rel="noopener"><Ico d={D.ig} s={18} />@{d.instagram}</a>}
+          </div>
+        </div>
+      </footer>
+
+      {nCarrito > 0 && !abrirCarrito && !sel && (
         <button className="barra-car" onClick={() => setAbrirCarrito(true)}><Ico d={D.bolsa} s={20} />Mi pedido <b>{nCarrito}</b><span>Ver y enviar</span></button>
       )}
       {sel && <Ampliada p={sel} wa={wa} onCerrar={() => setSel(null)} onAgregar={agregar} />}
-      {abrirCarrito && wa && <Carrito items={enCarrito} wa={wa} onCerrar={() => setAbrirCarrito(false)} onVaciar={() => { setCarrito([]); setAbrirCarrito(false) }}
+      {abrirCarrito && <Carrito items={enCarrito} wa={wa} onCerrar={() => setAbrirCarrito(false)} onVaciar={() => { setCarrito([]); setAbrirCarrito(false) }}
         onCambio={(id, cambio) => setCarrito(c => c.map(i => (i.id === id ? { ...i, ...cambio } : i)))} onQuitar={id => setCarrito(c => c.filter(i => i.id !== id))} />}
     </div>
   )
