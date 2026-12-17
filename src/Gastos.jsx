@@ -80,6 +80,10 @@ export default function Gastos({ datos }) {
                       <div className="msi-t"><b>{g.concepto}</b><small>{g.forma ? `${g.forma} · ` : ''}{mxn(e.mensualidad)}/mes · total {mxn(g.monto)}{e.pagadas === 0 ? ` · empieza ${mesLabel(e.cuotas[0].k)}` : ''}</small></div>
                       <div className="msi-bar" role="progressbar" aria-label={`Mensualidades pagadas de ${g.concepto}`} aria-valuemin={0} aria-valuemax={e.cuotas.length} aria-valuenow={e.pagadas}><i style={{ width: `${(e.pagadas / e.cuotas.length) * 100}%` }} /></div>
                       <div className="msi-n"><span>{e.pagadas ? `${e.pagadas} de ${e.cuotas.length}` : `0 de ${e.cuotas.length}`}</span><small>{e.activa ? `faltan ${mxn(e.falta)} · termina ${mesLabel(e.termina)}` : 'Liquidada'}</small></div>
+                      <div className="msi-acc">
+                        <button className="icono" aria-label={`Editar ${g.concepto}`} onClick={() => editar(g)}><Icon n="editar" s={16} /></button>
+                        <button className="icono" aria-label={`Borrar ${g.concepto}`} onClick={() => borrar(g)}><Icon n="basura" s={16} /></button>
+                      </div>
                     </li>
                   ))}
                 </ul>
