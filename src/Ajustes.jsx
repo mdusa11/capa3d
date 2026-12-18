@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from './ui'
 import { promedioKg, mxn2, umbralG, UMBRAL, margenObjAj, redondeoAj, anticipoAj } from './calc'
 import { DEMO } from './api'
 import { GaleriaAdmin } from './Galeria'
 import { MetasAjustes } from './Metas'
 
-export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAviso, children }) {
+export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAviso, recordado, onCerrarTodas, children }) {
   const a = datos.ajustes
   const [f, setF] = useState({ costo_kg: a.costo_kg ?? 0, costo_hora: a.costo_hora ?? 0, meta_ganancia: a.meta_ganancia ?? 0, margen_placas: a.margen_placas ?? 40, alerta_g: umbralG(a), horas_iniciales: a.horas_iniciales ?? 0, margen_obj: margenObjAj(a), redondeo: redondeoAj(a), anticipo_pct: anticipoAj(a), catalogo_activo: !!a.catalogo_activo, whatsapp_negocio: a.whatsapp_negocio || '', catalogo_titulo: a.catalogo_titulo || 'Catálogo Capa 3D', catalogo_intro: a.catalogo_intro || '', instagram: a.instagram || '' })
   const [busy, setBusy] = useState(false)
@@ -63,10 +63,35 @@ export default function Ajustes({ datos, tema, onTema, onGuardar, onSalir, onAvi
           {[['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, t]) => <button key={k} className={tema === k ? 'on' : ''} onClick={() => onTema(k)}>{t}</button>)}
         </div>
       </div>
+      <Instalar />
       <div className="panel fila-aj">
-        <div><h3>Sesión</h3><p className="sub">{DEMO ? 'Modo demo: los datos viven solo en memoria.' : 'La clave se guarda solo mientras esta pestaña esté abierta.'}</p></div>
-        <button className="btn" onClick={onSalir}><Icon n="salir" s={18} />Cerrar sesión</button>
+        <div><h3>Sesión</h3><p className="sub">{DEMO ? 'Modo demo: los datos viven solo en memoria.' : recordado ? 'Este dispositivo está recordado: no te pide la clave al abrir. Tu clave no se guarda aquí.' : 'La clave se guarda solo mientras esta pestaña esté abierta. Para no escribirla cada vez, sal y entra con «Recordar en este dispositivo».'}</p></div>
+        <div className="ses-bot">
+          <button className="btn" onClick={onSalir}><Icon n="salir" s={18} />Cerrar sesión</button>
+          {!DEMO && <button className="btn" onClick={onCerrarTodas}>Cerrar en todos los dispositivos</button>}
+        </div>
       </div>
+    </div>
+  )
+}
+
+// Instalar como app: Android/Chrome usa el aviso del navegador; en iPhone se explica «Agregar a inicio».
+function Instalar() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const [ev, setEv] = useState(() => window.__instalar || null)
+  useEffect(() => { const f = () => setEv(window.__instalar || null); addEventListener('capa3d-instalable', f); return () => removeEventListener('capa3d-instalable', f) }, [])
+  const instalar = async () => { ev.prompt(); await ev.userChoice.catch(() => {}); window.__instalar = null; setEv(null) }
+  return (
+    <div className="panel fila-aj">
+      <div>
+        <h3>App en el celular</h3>
+        <p className="sub">{standalone ? 'Ya la estás usando como app.'
+          : ev ? 'Instálala para abrirla desde tu pantalla de inicio, a pantalla completa.'
+          : ios ? 'En Safari toca Compartir (el cuadro con flecha) › «Agregar a inicio». Ábrela desde el ícono y entra una vez con «Recordar».'
+          : 'En Chrome abre el menú ⋮ › «Instalar app» o «Agregar a la pantalla principal». Ábrela desde el ícono y entra una vez con «Recordar».'}</p>
+      </div>
+      {ev && !standalone && <button className="btn primario" onClick={instalar}><Icon n="mas" s={18} />Instalar</button>}
     </div>
   )
 }

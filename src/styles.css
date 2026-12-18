@@ -213,6 +213,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); out
 .b-pista i { display: block; height: 100%; border-radius: 99px; }
 .barras b { font-family: 'Space Grotesk', sans-serif; font-size: .88rem; }
 .fila-aj { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.ses-bot { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Hoja / modal */
 .velo { position: fixed; inset: 0; background: rgba(23,24,27,.5); backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
@@ -252,6 +253,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); out
 .login-caja { border: 1px solid var(--borde); background: var(--sup); border-radius: 24px; padding: 32px 26px; width: 100%; max-width: 380px; display: grid; gap: 14px; justify-items: center; text-align: center; box-shadow: var(--sombra); }
 .login-caja h1 span { display: block; font-size: 1rem; color: var(--verde); font-weight: 600; margin-top: 2px; }
 .login-caja input { text-align: center; }
+.recordar { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .92rem; color: var(--texto2); cursor: pointer; justify-self: start; }
+.login-caja .recordar input { width: 22px; height: 22px; min-height: 0; flex: none; padding: 0; margin: 0; accent-color: var(--verde); }
 .error { color: var(--rojo); font-size: .88rem; }
 .login-caja .btn { width: 100%; }
 .vacio { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 56px 20px; max-width: 420px; margin: 0 auto; }

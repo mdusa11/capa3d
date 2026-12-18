@@ -58,6 +58,9 @@ export const api = DEMO
         if (error) throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.')
         return data === true
       },
+      crearSesion: (c, nombre) => rpc('capa3d_crear_sesion', { p_clave: c, p_nombre: nombre }),
+      cerrarSesion: t => rpc('capa3d_cerrar_sesion', { p_token: t }),
+      cerrarSesiones: c => rpc('capa3d_cerrar_sesiones', { p_clave: c }),
       datos: c => rpc('capa3d_datos', { p_clave: c }),
       guardarProducto: (c, p) => rpc('capa3d_guardar_producto', { p_clave: c, p_producto: p }),
       borrarProducto: (c, id) => rpc('capa3d_borrar_producto', { p_clave: c, p_id: id }),

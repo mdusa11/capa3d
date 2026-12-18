@@ -170,6 +170,9 @@ export function crearDemo() {
   }
   return {
     login: async c => demora(!!c),
+    crearSesion: async () => demora({ ok: true, token: 'dev.demo' }),
+    cerrarSesion: async () => demora({ ok: true }),
+    cerrarSesiones: async () => demora({ ok: true, cerradas: 1 }),
     datos: async () => demora(clon()),
     guardarProducto: async (_, p) => {
       const id = p.id || uid()

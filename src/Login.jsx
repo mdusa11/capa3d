@@ -6,9 +6,10 @@ export default function Login({ onEntrar }) {
   const [c, setC] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [recordar, setRecordar] = useState(true)
   const enviar = async e => {
     e.preventDefault(); setBusy(true); setErr('')
-    try { if (!(await onEntrar(c))) setErr('Clave incorrecta') } catch (x) { setErr(x.message) }
+    try { if (!(await onEntrar(c, recordar))) setErr('Clave incorrecta') } catch (x) { setErr(x.message) }
     setBusy(false)
   }
   return (
@@ -18,6 +19,7 @@ export default function Login({ onEntrar }) {
         <h1>capa <span>studio 3D</span></h1>
         <p className="sub">Pedidos y finanzas del taller</p>
         <input type="password" autoFocus autoComplete="current-password" placeholder="Clave" value={c} onChange={e => setC(e.target.value)} aria-label="Clave" aria-invalid={!!err} />
+        <label className="recordar"><input type="checkbox" checked={recordar} onChange={e => setRecordar(e.target.checked)} />Recordar en este dispositivo</label>
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn primario" disabled={busy || !c}>{busy ? 'Entrando…' : 'Entrar'}</button>
       </motion.form>

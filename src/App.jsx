@@ -27,7 +27,12 @@ const AJ = ['ajustes', 'Ajustes']
 const COT = ['cotizar', 'Cotizar']
 const CLI = ['clientes', 'Clientes']
 const VISTAS = new Set([...NAV, ENT, AJ, COT, CLI, GAS].map(([k]) => k))
-const ss = { get: () => { try { return sessionStorage.getItem('capa3d_clave') } catch { return null } }, set: v => { try { v ? sessionStorage.setItem('capa3d_clave', v) : sessionStorage.removeItem('capa3d_clave') } catch {} } }
+// Sesión: con «Recordar» se guarda un pase del dispositivo (dev.…) en localStorage, nunca la clave; sin él, la clave vive solo en la pestaña.
+const ss = {
+  get: () => { try { return localStorage.getItem('capa3d_sesion') || sessionStorage.getItem('capa3d_clave') } catch { return null } },
+  set: v => { try { localStorage.removeItem('capa3d_sesion'); sessionStorage.removeItem('capa3d_clave'); if (v) (v.startsWith('dev.') ? localStorage : sessionStorage).setItem(v.startsWith('dev.') ? 'capa3d_sesion' : 'capa3d_clave', v) } catch {} },
+}
+const nombreDispositivo = () => { const u = navigator.userAgent; return `${/iPhone|iPad/.test(u) ? 'iPhone/iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Navegador'}${matchMedia('(display-mode: standalone)').matches ? ' · app' : ''}` }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }
 
 export default function App() {
@@ -58,7 +63,7 @@ export default function App() {
   }, [tema])
   useEffect(() => { if (aviso) { const t = setTimeout(() => setAviso(''), 3200); return () => clearTimeout(t) } }, [aviso])
 
-  const salir = useCallback(() => { ss.set(null); setClave(null); setDatos(null) }, [])
+  const salir = useCallback(() => { const k = ss.get(); if (k?.startsWith('dev.')) api.cerrarSesion(k).catch(() => {}); ss.set(null); setClave(null); setDatos(null) }, [])
   const completos = useRef(null)
   const cargar = useCallback(async c => {
     try {
@@ -71,9 +76,16 @@ export default function App() {
   }, [salir])
   useEffect(() => { if (clave) cargar(clave) }, [clave, cargar])
 
-  const entrar = async c => {
+  const entrar = async (c, recordar) => {
     if (!(await api.login(c))) return false
-    ss.set(c); setClave(c); return true
+    let k = c
+    if (recordar) { try { k = (await api.crearSesion(c, nombreDispositivo())).token || c } catch { /* sin pase: queda solo en la pestaña */ } }
+    ss.set(k); setClave(k); return true
+  }
+  const cerrarTodas = async () => {
+    if (!confirm('¿Cerrar la sesión en todos los dispositivos? Tendrás que escribir la clave otra vez en cada uno.')) return
+    try { await api.cerrarSesiones(clave) } catch (e) { if (e.codigo !== 'clave') { setAviso(e.message); return } }
+    ss.set(null); setClave(null); setDatos(null)
   }
   const op = async (fn, ok) => {
     try { await fn(); await cargar(clave); ok && setAviso(ok); return true } catch (e) { e.codigo === 'clave' ? salir() : setAviso(e.message); return false }
@@ -178,7 +190,7 @@ export default function App() {
             {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
               onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
             {vista === 'clientes' && <Clientes datos={datos} onAbrir={abrir} />}
-            {vista === 'ajustes' && <Ajustes datos={datos} onAviso={setAviso} tema={tema} onTema={setTema} onSalir={salir} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')}>
+            {vista === 'ajustes' && <Ajustes datos={datos} onAviso={setAviso} tema={tema} onTema={setTema} onSalir={salir} recordado={clave?.startsWith('dev.')} onCerrarTodas={cerrarTodas} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')}>
               <Avisos clave={clave} umbral={datos.ajustes.alerta_g ?? 150} onAviso={setAviso} />
             </Ajustes>}
           </motion.div>
