@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './asistente.css'
-import { api } from './api'
+import { api, DEMO } from './api'
 import { useSesion } from './ctx'
 import { reducirFoto } from './foto'
 import { Icon } from './ui'
@@ -10,7 +10,9 @@ const SUGERENCIAS = ['¿Quién me debe y cuánto?', '¿Qué tengo que entregar e
 // Con sesión recordada la charla queda en el dispositivo; si no, solo en la pestaña. Al salir se borra (App › ss.set).
 const almacen = clave => (clave?.startsWith('dev.') ? localStorage : sessionStorage)
 const leer = clave => { try { const v = JSON.parse(almacen(clave).getItem(LS)); return Array.isArray(v) ? v : [] } catch { return [] } }
-const guardar = (clave, m) => { try { almacen(clave).setItem(LS, JSON.stringify(m.slice(-60))) } catch {} }
+// Solo guarda si la sesión sigue abierta con esa misma clave (una respuesta que llega tras cerrar sesión no se escribe).
+const vigente = clave => { try { return (DEMO && clave === 'demo') || (clave?.startsWith('dev.') ? localStorage.getItem('capa3d_sesion') : sessionStorage.getItem('capa3d_clave')) === clave } catch { return false } }
+const guardar = (clave, m) => { try { if (vigente(clave)) almacen(clave).setItem(LS, JSON.stringify(m.slice(-60))) } catch {} }
 
 // Markdown mínimo: párrafos, listas, **negritas** y `código`.
 function enLinea(t) {
