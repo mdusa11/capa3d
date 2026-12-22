@@ -48,11 +48,33 @@ async function rpc(fn, args) {
   return data
 }
 
+const ERR_IA = {
+  clave: 'Tu sesión ya no es válida. Vuelve a entrar.',
+  bloqueado: MSG.bloqueado,
+  sin_llave: 'Falta conectar la llave de Claude en el servidor.',
+  llave: 'La llave de Claude no es válida o se acabó el crédito.',
+  limite: 'Muchas preguntas seguidas. Espera un minuto.',
+  foto: 'La foto es muy pesada o no es una imagen.',
+}
+async function asistente(c, mensajes, foto) {
+  let r
+  try {
+    r = await fetch(`${SUPABASE_URL}/functions/v1/capa3d-asistente`, {
+      method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clave: c, mensajes, foto: foto || undefined }),
+    })
+  } catch { throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.') }
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok || d.error) { const e = new Error(ERR_IA[d.error] || 'El asistente no pudo responder. Inténtalo otra vez.'); e.codigo = d.error; throw e }
+  return d
+}
+
 const demo = DEMO ? crearDemo() : null
 
 export const api = DEMO
   ? demo
   : {
+      asistente,
       login: async clave => {
         const { data, error } = await sb.rpc('capa3d_login', { p_clave: clave })
         if (error) throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.')

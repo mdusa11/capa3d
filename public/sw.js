@@ -1,6 +1,6 @@
 // Service worker del panel: cachea solo el shell estático (misma origen). Las llamadas a Supabase son de otro origen
 // y este SW no las toca. El catálogo público y el seguimiento (catalogo.html, seguimiento.html y sus archivos) tampoco pasan por la caché.
-const VERSION = 'capa3d-v8'
+const VERSION = 'capa3d-v9'
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg']
 const EXCLUIDO = /\/(catalogo[^/]*|catalogo-og\.jpg|seguimiento[^/]*|sw\.js)$/
 

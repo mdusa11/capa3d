@@ -48,7 +48,7 @@ export const esMovil = page => (page.viewportSize()?.width || 0) < 700
 export async function irA(page, nombre) {
   const mov = (page.viewportSize()?.width || 0) <= 900
   if (nombre === 'Calendario') { await irA(page, 'Hoy'); await page.getByRole('tab', { name: 'Calendario de entregas' }).click(); await page.waitForTimeout(300); return }
-  const arriba = ['Clientes', 'Cotizar', 'Ajustes']
+  const arriba = ['Asistente', 'Clientes', 'Cotizar', 'Ajustes']
   let loc
   if (arriba.includes(nombre) && mov) loc = page.locator('.cabecera').getByRole('button', { name: nombre, exact: true })
   else loc = (mov ? page.locator('nav.inferior') : page.locator('aside.lateral nav')).getByRole('button', { name: nombre, exact: true })

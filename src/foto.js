@@ -14,13 +14,13 @@ const viaImg = file =>
     img.src = url
   })
 
-// Reduce a máx. 480 px por lado y devuelve un data URL WebP (~0.72) o JPEG de respaldo.
-export async function reducirFoto(file) {
+// Reduce a máx. 480 px por lado (o max) y devuelve un data URL WebP (~0.72) o JPEG de respaldo.
+export async function reducirFoto(file, max = MAX, limite = LIMITE) {
   if (!file || !/^image\//.test(file.type)) throw new Error('Elige una imagen')
   const img = await cargar(file)
   const w0 = img.width, h0 = img.height
   if (!w0 || !h0) throw new Error('Imagen vacía')
-  let esc = Math.min(1, MAX / Math.max(w0, h0))
+  let esc = Math.min(1, max / Math.max(w0, h0))
   for (let intento = 0; intento < 4; intento++) {
     const c = document.createElement('canvas')
     c.width = Math.max(1, Math.round(w0 * esc)); c.height = Math.max(1, Math.round(h0 * esc))
@@ -31,7 +31,7 @@ export async function reducirFoto(file) {
     for (let k = 0; k < 3; k++, q -= 0.15) {
       let d = c.toDataURL('image/webp', q)
       if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', q)
-      if (d.length <= LIMITE) { img.close?.(); return d }
+      if (d.length <= limite) { img.close?.(); return d }
     }
     esc *= 0.8
   }

@@ -170,6 +170,14 @@ export function crearDemo() {
   }
   return {
     login: async c => demora(!!c),
+    asistente: async (_, mensajes, foto) => {
+      await new Promise(r => setTimeout(r, 400))
+      const q = mensajes[mensajes.length - 1].texto.toLowerCase()
+      if (q.includes('error')) throw new Error('El asistente no pudo responder. Inténtalo otra vez.')
+      const deben = d.pedidos.filter(p => p.estado !== 'Cancelado').map(p => ({ p, debe: Math.max(p.items.reduce((s, i) => s + i.cantidad * num(i.precio_unitario), 0) - num(p.condonado) - num(p.pagado), 0) })).filter(x => x.debe > 0)
+      if (q.includes('debe')) return { texto: deben.length ? `Te deben **${deben.length} pedidos**:\n${deben.slice(0, 5).map(x => `- ${x.p.cliente}: $${x.debe}`).join('\n')}` : 'Nadie te debe. 🎉' }
+      return { texto: `${foto ? 'Vi tu foto. ' : ''}Esto es una respuesta de demostración. En el panel real te contesta Claude con tus datos.` }
+    },
     crearSesion: async () => demora({ ok: true, token: 'dev.demo' }),
     cerrarSesion: async () => demora({ ok: true }),
     cerrarSesiones: async () => demora({ ok: true, cerradas: 1 }),

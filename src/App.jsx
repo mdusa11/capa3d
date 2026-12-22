@@ -14,6 +14,7 @@ import Filamento from './Filamento'
 import Cotizador from './Cotizador'
 import Ajustes from './Ajustes'
 import Clientes from './Clientes'
+import Asistente from './Asistente'
 import { Sesion } from './ctx'
 import { Detalle, Formulario } from './Pedido'
 import Avisos from './Avisos'
@@ -26,7 +27,8 @@ const ENT = ['entregas', 'Entregas']
 const AJ = ['ajustes', 'Ajustes']
 const COT = ['cotizar', 'Cotizar']
 const CLI = ['clientes', 'Clientes']
-const VISTAS = new Set([...NAV, ENT, AJ, COT, CLI, GAS].map(([k]) => k))
+const ASI = ['asistente', 'Asistente']
+const VISTAS = new Set([...NAV, ENT, AJ, COT, CLI, GAS, ASI].map(([k]) => k))
 // Sesión: con «Recordar» se guarda un pase del dispositivo (dev.…) en localStorage, nunca la clave; sin él, la clave vive solo en la pestaña.
 const ss = {
   get: () => { try { return localStorage.getItem('capa3d_sesion') || sessionStorage.getItem('capa3d_clave') } catch { return null } },
@@ -169,10 +171,10 @@ export default function App() {
     <div className="app">
       <aside className="lateral">
         <div className="logo"><Marca s={30} /><span>capa <em>3D</em></span></div>
-        <nav>{[NAV[0], COT, NAV[1], NAV[2], ENT, ...NAV.slice(3, 5), GAS, ...NAV.slice(5), CLI, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)} aria-description={k === 'cotizar' && nSol > 0 ? `${nSol} solicitudes nuevas` : undefined}><Icon n={k} />{t}{k === 'cotizar' && nSol > 0 && <em className="cuenta" aria-hidden="true">{nSol}</em>}</button>)}</nav>
+        <nav>{[NAV[0], ASI, COT, NAV[1], NAV[2], ENT, ...NAV.slice(3, 5), GAS, ...NAV.slice(5), CLI, AJ].map(([k, t]) => <button key={k} className={vista === k ? 'on' : ''} onClick={() => setVista(k)} aria-description={k === 'cotizar' && nSol > 0 ? `${nSol} solicitudes nuevas` : undefined}><Icon n={k} />{t}{k === 'cotizar' && nSol > 0 && <em className="cuenta" aria-hidden="true">{nSol}</em>}</button>)}</nav>
         <button className="tema" onClick={() => setTema(t => (document.documentElement.dataset.tema === 'dark' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'))}><Icon n="luna" />Cambiar tema</button>
       </aside>
-      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'clientes' ? ' on' : ''}`} onClick={() => setVista('clientes')} aria-label="Clientes" aria-current={vista === 'clientes' ? 'page' : undefined}><Icon n="clientes" s={22} /></button><button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-description={nSol > 0 ? `${nSol} solicitudes nuevas` : undefined} aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} />{nSol > 0 && <em className="cuenta cuenta-ico" aria-hidden="true">{nSol}</em>}</button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
+      <header className="cabecera"><div className="logo"><Marca s={26} /><span>capa <em>3D</em></span></div><div className="cab-der">{DEMO && <span className="demo">Demo</span>}<button className={`icono cab-aj${vista === 'asistente' ? ' on' : ''}`} onClick={() => setVista('asistente')} aria-label="Asistente" aria-current={vista === 'asistente' ? 'page' : undefined}><Icon n="asistente" s={22} /></button><button className={`icono cab-aj${vista === 'clientes' ? ' on' : ''}`} onClick={() => setVista('clientes')} aria-label="Clientes" aria-current={vista === 'clientes' ? 'page' : undefined}><Icon n="clientes" s={22} /></button><button className={`icono cab-aj${vista === 'cotizar' ? ' on' : ''}`} onClick={() => setVista('cotizar')} aria-label="Cotizar" aria-description={nSol > 0 ? `${nSol} solicitudes nuevas` : undefined} aria-current={vista === 'cotizar' ? 'page' : undefined}><Icon n="cotizar" s={22} />{nSol > 0 && <em className="cuenta cuenta-ico" aria-hidden="true">{nSol}</em>}</button><button className={`icono cab-aj${vista === 'ajustes' ? ' on' : ''}`} onClick={() => setVista('ajustes')} aria-label="Ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}><Icon n="ajustes" s={22} /></button></div></header>
       <main className="contenido">
         {error && <p className="aviso err" role="alert">{error} <button className="btn" onClick={() => cargar(clave)}>Reintentar</button></p>}
         {!datos ? <Esqueleto /> : (
@@ -190,6 +192,7 @@ export default function App() {
             {vista === 'filamento' && <Filamento datos={datos} onGuardar={r => op(() => api.guardarRollo(clave, r), 'Rollo guardado')} onBorrar={id => op(() => api.borrarRollo(clave, id), 'Rollo borrado')}
               onAjustar={(id, modo, g) => op(() => api.ajustarRollo(clave, id, modo, g), modo === 'pesar' ? 'Peso actualizado' : 'Gramos descontados')} onNuevo={id => op(() => api.rolloNuevo(clave, id), 'Rollo nuevo agregado, lleno')} />}
             {vista === 'clientes' && <Clientes datos={datos} onAbrir={abrir} />}
+            {vista === 'asistente' && <Asistente />}
             {vista === 'ajustes' && <Ajustes datos={datos} onAviso={setAviso} tema={tema} onTema={setTema} onSalir={salir} recordado={clave?.startsWith('dev.')} onCerrarTodas={cerrarTodas} onGuardar={a => op(() => api.guardarAjustes(clave, a), 'Ajustes guardados')}>
               <Avisos clave={clave} umbral={datos.ajustes.alerta_g ?? 150} onAviso={setAviso} />
             </Ajustes>}
