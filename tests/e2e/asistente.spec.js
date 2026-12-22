@@ -22,6 +22,14 @@ test.describe('asistente', () => {
     await expect(page.getByRole('button', { name: '¿Quién me debe y cuánto?' })).toBeVisible()
   })
 
+  test('al cerrar sesión se borra la conversación', async ({ page }) => {
+    await abrirApp(page); await irA(page, 'Asistente')
+    await page.getByRole('button', { name: '¿Quién me debe y cuánto?' }).click()
+    await expect(page.locator('.burbuja.ia:not(.pensando)')).toHaveCount(1)
+    await irA(page, 'Ajustes'); await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click(); await page.locator('main.login').waitFor()
+    expect(await page.evaluate(() => [localStorage.getItem('capa3d_chat'), sessionStorage.getItem('capa3d_chat')])).toEqual([null, null])
+  })
+
   test('si falla, avisa y deja la pregunta para reintentar', async ({ page }) => {
     await abrirApp(page); await irA(page, 'Asistente')
     await expect(page.getByRole('button', { name: 'Enviar' })).toBeDisabled()

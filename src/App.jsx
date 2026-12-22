@@ -32,7 +32,7 @@ const VISTAS = new Set([...NAV, ENT, AJ, COT, CLI, GAS, ASI].map(([k]) => k))
 // Sesión: con «Recordar» se guarda un pase del dispositivo (dev.…) en localStorage, nunca la clave; sin él, la clave vive solo en la pestaña.
 const ss = {
   get: () => { try { return localStorage.getItem('capa3d_sesion') || sessionStorage.getItem('capa3d_clave') } catch { return null } },
-  set: v => { try { localStorage.removeItem('capa3d_sesion'); sessionStorage.removeItem('capa3d_clave'); if (v) (v.startsWith('dev.') ? localStorage : sessionStorage).setItem(v.startsWith('dev.') ? 'capa3d_sesion' : 'capa3d_clave', v) } catch {} },
+  set: v => { try { localStorage.removeItem('capa3d_sesion'); sessionStorage.removeItem('capa3d_clave'); if (!v) { localStorage.removeItem('capa3d_chat'); sessionStorage.removeItem('capa3d_chat') } if (v) (v.startsWith('dev.') ? localStorage : sessionStorage).setItem(v.startsWith('dev.') ? 'capa3d_sesion' : 'capa3d_clave', v) } catch {} },
 }
 const nombreDispositivo = () => { const u = navigator.userAgent; return `${/iPhone|iPad/.test(u) ? 'iPhone/iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Navegador'}${matchMedia('(display-mode: standalone)').matches ? ' · app' : ''}` }
 const ls = { get: () => { try { return localStorage.getItem('capa3d_tema') || 'auto' } catch { return 'auto' } }, set: v => { try { localStorage.setItem('capa3d_tema', v) } catch {} } }

@@ -7,8 +7,10 @@ import { Icon } from './ui'
 
 const LS = 'capa3d_chat'
 const SUGERENCIAS = ['¿Quién me debe y cuánto?', '¿Qué tengo que entregar esta semana?', '¿Cuánto filamento me queda de cada color?', 'La primera capa no se pega a la cama, ¿qué reviso?']
-const leer = () => { try { const v = JSON.parse(localStorage.getItem(LS)); return Array.isArray(v) ? v : [] } catch { return [] } }
-const guardar = m => { try { localStorage.setItem(LS, JSON.stringify(m.slice(-60))) } catch {} }
+// Con sesión recordada la charla queda en el dispositivo; si no, solo en la pestaña. Al salir se borra (App › ss.set).
+const almacen = clave => (clave?.startsWith('dev.') ? localStorage : sessionStorage)
+const leer = clave => { try { const v = JSON.parse(almacen(clave).getItem(LS)); return Array.isArray(v) ? v : [] } catch { return [] } }
+const guardar = (clave, m) => { try { almacen(clave).setItem(LS, JSON.stringify(m.slice(-60))) } catch {} }
 
 // Markdown mínimo: párrafos, listas, **negritas** y `código`.
 function enLinea(t) {
@@ -39,8 +41,8 @@ function Texto({ t }) {
 
 export default function Asistente() {
   const { clave } = useSesion()
-  const [msgs, setMsgs0] = useState(leer)
-  const setMsgs = f => setMsgs0(m => { const n = typeof f === 'function' ? f(m) : f; guardar(n); return n })
+  const [msgs, setMsgs0] = useState(() => leer(clave))
+  const setMsgs = f => setMsgs0(m => { const n = typeof f === 'function' ? f(m) : f; guardar(clave, n); return n })
   const [texto, setTexto] = useState('')
   const [foto, setFoto] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -92,7 +94,7 @@ export default function Asistente() {
         {!msgs.length && (
           <div className="asis-vacio">
             <span className="asis-ico" aria-hidden="true"><Icon n="asistente" s={30} /></span>
-            <p>Lee tus pedidos, clientes, pagos, cola y filamento para contestarte. Solo consulta, no cambia nada.</p>
+            <p>Lee tus pedidos, clientes, pagos, cola y filamento para contestarte. Solo consulta, no cambia nada ni busca en internet.</p>
             <div className="asis-sug">{SUGERENCIAS.map(s => <button key={s} className="chip" onClick={() => enviar(s)}>{s}</button>)}</div>
           </div>
         )}
