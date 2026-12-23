@@ -54,14 +54,15 @@ const ERR_IA = {
   sin_llave: 'Falta conectar la llave de Claude en el servidor.',
   llave: 'La llave de Claude no es válida o se acabó el crédito.',
   limite: 'Muchas preguntas seguidas. Espera un minuto.',
-  foto: 'La foto es muy pesada o no es una imagen.',
+  adjunto: 'Algún archivo es muy pesado o no es foto ni PDF.',
+  pesado: 'Los archivos pesan demasiado juntos. Manda menos a la vez.',
 }
-async function asistente(c, mensajes, foto) {
+async function asistente(c, mensajes, adjuntos) {
   let r
   try {
     r = await fetch(`${SUPABASE_URL}/functions/v1/capa3d-asistente`, {
       method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clave: c, mensajes, foto: foto || undefined }),
+      body: JSON.stringify({ clave: c, mensajes, adjuntos: adjuntos?.length ? adjuntos : undefined }),
     })
   } catch { throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.') }
   const d = await r.json().catch(() => ({}))

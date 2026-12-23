@@ -31,7 +31,16 @@
 .asis-env { width: 44px; min-height: 44px; padding: 0; border-radius: 14px; flex: none; }
 .asis-env svg { flex: none; }
 .asis-env:disabled { opacity: .45; }
-.asis-prev { position: relative; display: inline-block; margin: 4px 4px 6px; }
+.asis { position: relative; }
+.asis-adjs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; justify-content: flex-end; }
+.asis-mini { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; display: block; }
+.burbuja.yo .asis-adj { background: color-mix(in srgb, var(--sup) 16%, transparent); border-radius: 8px; padding: 4px 8px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asis-prevs { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 6px 4px; }
+.asis-prev { position: relative; display: inline-block; }
+.asis-prev.pdf span { display: grid; justify-items: center; align-content: center; gap: 2px; width: 72px; height: 72px; border-radius: 12px; background: var(--sup2); color: var(--texto2); text-align: center; padding: 4px; }
+.asis-prev.pdf small { font-size: .62rem; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asis-prev img { width: 72px; object-fit: cover; }
+.asis-soltar { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 10px; font-weight: 600; color: var(--naranja-tx); background: color-mix(in srgb, var(--fondo) 82%, transparent); border: 3px dashed var(--naranja); pointer-events: none; }
 .asis-prev img { display: block; height: 72px; border-radius: 12px; }
 .asis-prev .icono { position: absolute; top: -12px; right: -12px; width: 44px; height: 44px; background: none; color: var(--sup); z-index: 0; }
 .asis-prev .icono::before { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: var(--tinta); z-index: -1; }

@@ -1,4 +1,7 @@
 import { test, expect, abrirApp, irA, sinProblemas } from './helpers.js'
+import path from 'path'
+
+const A = n => path.join(import.meta.dirname, 'archivos', n)
 
 test.describe('asistente', () => {
   test('sugerencia, respuesta con lista y conversación guardada', async ({ page }) => {
@@ -38,5 +41,52 @@ test.describe('asistente', () => {
     await expect(page.getByRole('alert')).toContainText('no pudo responder')
     await expect(page.getByLabel('Pregunta')).toHaveValue('provoca un error')
     await expect(page.locator('.burbuja')).toHaveCount(0)
+  })
+  test('adjunta fotos y PDF, los muestra y respeta el máximo', async ({ page }) => {
+    await abrirApp(page); await irA(page, 'Asistente')
+    const input = page.locator('.asis-caja input[type=file]')
+    await input.setInputFiles([A('foto.png'), A('ticket.pdf')])
+    await expect(page.locator('.asis-prev')).toHaveCount(2)
+    await expect(page.locator('.asis-prev.pdf')).toContainText('ticket.pdf')
+    await expect(page.getByRole('button', { name: 'Enviar' })).toBeEnabled()
+    await sinProblemas(page, 'Asistente con adjuntos')
+    await input.setInputFiles([A('foto.png'), A('foto2.png'), A('foto3.png')])
+    await expect(page.getByRole('alert')).toContainText('Máximo 4')
+    await expect(page.locator('.asis-prev')).toHaveCount(4)
+    await page.getByRole('button', { name: 'Quitar foto 3' }).click()
+    await expect(page.locator('.asis-prev')).toHaveCount(3)
+    await page.getByRole('button', { name: 'Enviar' }).click()
+    await expect(page.locator('.burbuja.ia:not(.pensando)')).toContainText('Recibí 3 archivos')
+    await expect(page.locator('.burbuja.yo .asis-mini')).toHaveCount(2)
+    await expect(page.locator('.burbuja.yo .asis-adj')).toContainText('ticket.pdf')
+    await expect(page.locator('.burbuja.yo p')).toHaveText('Revisa lo que te adjunto.')
+    await expect(page.locator('.asis-prev')).toHaveCount(0)
+    await sinProblemas(page, 'Asistente tras mandar adjuntos')
+  })
+  test('pega capturas y archivos con ⌘V, el texto se pega normal; acepta .csv y rechaza lo que no lee', async ({ page }) => {
+    await abrirApp(page); await irA(page, 'Asistente')
+    const pegar = (archivos, texto) => page.evaluate(async ([archivos, texto]) => {
+      const dt = new DataTransfer()
+      for (const [n, t, b64] of archivos) dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], n, { type: t }))
+      if (texto) dt.setData('text/plain', texto)
+      const ta = document.querySelector('.asis-caja textarea'); ta.focus()
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })
+      ta.dispatchEvent(ev)
+      return ev.defaultPrevented
+    }, [archivos, texto])
+    const png = (await import('fs')).readFileSync(A('foto.png')).toString('base64')
+    expect(await pegar([['image.png', 'image/png', png]])).toBe(true)
+    await expect(page.locator('.asis-prev img')).toHaveCount(1)
+    expect(await pegar([['foto.png', 'image/png', png]], 'foto.png')).toBe(true)
+    await expect(page.locator('.asis-prev img')).toHaveCount(2)
+    expect(await pegar([], 'hola, esto es texto')).toBe(false)
+    expect(await pegar([['x.png', 'image/png', png]], 'Un párrafo copiado de Word')).toBe(false)
+    await expect(page.locator('.asis-prev')).toHaveCount(2)
+    await page.locator('.asis-caja input[type=file]').setInputFiles([A('lista.csv'), A('hoja.xlsx')])
+    await expect(page.locator('.asis-prev.pdf')).toContainText('lista.csv')
+    await expect(page.getByRole('alert')).toContainText('hoja.xlsx')
+    await page.getByRole('button', { name: 'Enviar' }).click()
+    await expect(page.locator('.burbuja.ia:not(.pensando)')).toContainText('Recibí 3 archivos')
+    await expect(page.locator('.burbuja.yo .asis-adj')).toContainText('lista.csv')
   })
 })
