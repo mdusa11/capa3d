@@ -76,6 +76,7 @@ export const api = DEMO
   ? demo
   : {
       asistente,
+      consumo: c => rpc('capa3d_consumo', { p_clave: c }),
       login: async clave => {
         const { data, error } = await sb.rpc('capa3d_login', { p_clave: clave })
         if (error) throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.')

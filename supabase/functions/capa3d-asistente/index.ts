@@ -137,23 +137,49 @@ Deno.serve(async req => {
 
   const elegido = (typeof modelo === 'string' && MODELOS[modelo]) || MODELO
   const client = new Anthropic({ apiKey: key })
+  type Uso = { modelo: string; elegido: string; entrada: number; salida: number; cache_lectura: number; cache_escritura: number; llamadas: number }
+  const usos: Record<string, Uso> = {}
+  const registrar = () => {
+    const lista = Object.values(usos)
+    if (!lista.length) return Promise.resolve()
+    return fetch(`${url}/rest/v1/rpc/capa3d_registrar_consumo`, {
+      method: 'POST', headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_clave: clave, p_usos: lista }),
+    }).then(() => {}, e => console.error('consumo', e))
+  }
   try {
-    const final = await client.beta.messages.toolRunner({
+    const runner = client.beta.messages.toolRunner({
       model: elegido,
       max_tokens: 16000,
       max_iterations: 8,
       // Haiku no tiene respaldo del lado del servidor ante un rechazo.
       ...(elegido === MODELOS.rapido ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
       output_config: { effort: 'medium' },
-      cache_control: { type: 'ephemeral' },
-      system: `${SISTEMA}\n\nHoy es ${hoy} (hora de Guadalajara).`,
+      // Solo se cachea instrucciones + herramienta: el resultado de consultar_panel no se reenvía en la siguiente pregunta,
+      // así que cachearlo cobraba la escritura (1.25×) sin volver a leerlo.
+      system: [{ type: 'text', text: `${SISTEMA}\n\nHoy es ${hoy} (hora de Guadalajara).`, cache_control: { type: 'ephemeral' } }],
       tools: [consultar],
       messages: hist,
     })
-    if (final.stop_reason === 'refusal') return json({ texto: 'No puedo ayudar con eso. Prueba a preguntarlo de otra forma.' }, 200, h)
+    let final: Anthropic.Beta.Messages.BetaMessage | undefined
+    // Cada vuelta del runner es una llamada cobrada; se suman todas, por el modelo que respondió.
+    for await (const m of runner) {
+      final = m
+      const u = (usos[m.model] ??= { modelo: m.model, elegido, entrada: 0, salida: 0, cache_lectura: 0, cache_escritura: 0, llamadas: 0 })
+      u.entrada += m.usage.input_tokens
+      u.salida += m.usage.output_tokens
+      u.cache_lectura += m.usage.cache_read_input_tokens ?? 0
+      u.cache_escritura += m.usage.cache_creation_input_tokens ?? 0
+      u.llamadas++
+    }
+    await registrar()
+    const uso = Object.values(usos)
+    if (!final) return json({ error: 'claude' }, 502, h)
+    if (final.stop_reason === 'refusal') return json({ texto: 'No puedo ayudar con eso. Prueba a preguntarlo de otra forma.', uso }, 200, h)
     const texto = final.content.filter(b => b.type === 'text').map(b => (b as { text: string }).text).join('').trim()
-    return json({ texto: texto || 'No tengo una respuesta para eso. ¿Me lo explicas de otra forma?', corte: final.stop_reason === 'max_tokens' }, 200, h)
+    return json({ texto: texto || 'No tengo una respuesta para eso. ¿Me lo explicas de otra forma?', corte: final.stop_reason === 'max_tokens', uso }, 200, h)
   } catch (e) {
+    await registrar()
     if (e instanceof Anthropic.AuthenticationError) return json({ error: 'llave' }, 503, h)
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'limite' }, 429, h)
     if (e instanceof Anthropic.APIError) { console.error('claude', e.status, e.message); return json({ error: 'claude' }, 502, h) }

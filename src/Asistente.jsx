@@ -12,6 +12,53 @@ const MODELOS = [
   ['normal', 'Normal', 'Sonnet 5.6 · el equilibrio para el día a día'],
   ['experto', 'Experto', 'Opus 5.6 · el más listo, para lo difícil (cuesta el doble)'],
 ]
+// Dólares por millón de tokens: entrada, salida, lectura de caché, escritura de caché (5 min).
+const PRECIOS = {
+  'claude-haiku-5-5': ['Haiku 5.5', 0.10, 0.50, 0.01, 0.125],
+  'claude-sonnet-5-6': ['Sonnet 5.6', 2, 10, 0.10, 2.5],
+  'claude-opus-5-6': ['Opus 5.6', 4, 20, 0.20, 5],
+}
+const nombreModelo = id => PRECIOS[id]?.[0] || id
+const tokens = u => u.entrada + u.salida + u.cache_lectura + u.cache_escritura
+const costo = u => { const p = PRECIOS[u.modelo]; return p ? (u.entrada * p[1] + u.salida * p[2] + u.cache_lectura * p[3] + u.cache_escritura * p[4]) / 1e6 : null }
+const num = n => Math.round(n).toLocaleString('es-MX')
+const usd = n => (n == null ? '—' : `$${n < 0.01 ? n.toFixed(4) : n < 1 ? n.toFixed(3) : n.toFixed(2)}`)
+const resumenUso = uso => uso.map(u => `${nombreModelo(u.modelo)} · ${num(tokens(u))} tokens · ${usd(costo(u))}`).join(' + ')
+
+const PERIODOS = [['hoy', 'Hoy'], ['mes', 'Este mes'], ['total', 'Total']]
+function Consumo({ clave, recarga }) {
+  const [abierto, setAbierto] = useState(false)
+  const [filas, setFilas] = useState(null)
+  const [periodo, setPeriodo] = useState('mes')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!abierto) return
+    let vivo = true
+    api.consumo(clave).then(r => { if (vivo) { if (r?.error) setError('No se pudo leer el consumo.'); else { setFilas(r.filas || []); setError('') } } }, () => vivo && setError('No se pudo leer el consumo.'))
+    return () => { vivo = false }
+  }, [abierto, clave, recarga])
+  const lista = (filas || []).filter(f => f.periodo === periodo).sort((a, b) => tokens(b) - tokens(a))
+  const tot = lista.reduce((s, f) => ({ preguntas: s.preguntas + f.preguntas, tokens: s.tokens + tokens(f), costo: s.costo + (costo(f) || 0) }), { preguntas: 0, tokens: 0, costo: 0 })
+  return (
+    <details className="asis-consumo" onToggle={e => setAbierto(e.currentTarget.open)}>
+      <summary>Consumo por modelo</summary>
+      <div className="seg" role="tablist" aria-label="Periodo">
+        {PERIODOS.map(([k, t]) => <button key={k} role="tab" aria-selected={periodo === k} className={periodo === k ? 'on' : ''} onClick={() => setPeriodo(k)}>{t}</button>)}
+      </div>
+      {error ? <p className="asis-err" role="alert">{error}</p> : !filas ? <p className="sub">Cargando…</p> : !lista.length ? <p className="sub">Sin preguntas en este periodo.</p> : (
+        <table>
+          <thead><tr><th>Modelo</th><th>Preguntas</th><th>Tokens</th><th>Costo</th></tr></thead>
+          <tbody>
+            {lista.map(f => <tr key={f.modelo}><td>{nombreModelo(f.modelo)}</td><td>{num(f.preguntas)}</td><td>{num(tokens(f))}</td><td>{usd(costo(f))}</td></tr>)}
+          </tbody>
+          {lista.length > 1 && <tfoot><tr><td>Total</td><td>{num(tot.preguntas)}</td><td>{num(tot.tokens)}</td><td>{usd(tot.costo)}</td></tr></tfoot>}
+        </table>
+      )}
+      <p className="sub">Costo aproximado en dólares con la tarifa de cada modelo. Lo que te cobran de verdad sale en platform.claude.com › Usage.</p>
+    </details>
+  )
+}
+
 const leerModelo = () => { try { const v = localStorage.getItem(LS_MOD); return MODELOS.some(m => m[0] === v) ? v : 'normal' } catch { return 'normal' } }
 const SUGERENCIAS = ['¿Quién me debe y cuánto?', '¿Qué tengo que entregar esta semana?', '¿Cuánto filamento me queda de cada color?', 'La primera capa no se pega a la cama, ¿qué reviso?']
 // Con sesión recordada la charla queda en el dispositivo; si no, solo en la pestaña. Al salir se borra (App › ss.set).
@@ -116,7 +163,7 @@ export default function Asistente() {
     setMsgs(nuevo); setTexto(''); setError(''); setBusy(true); setAdj([]); nAdj.current = 0
     try {
       const r = await api.asistente(clave, nuevo.map(({ rol, texto, adj }) => ({ rol, texto, adj: adj?.length || 0 })), a.map(({ tipo, data, nombre }) => ({ tipo, data, nombre })), modelo)
-      setMsgs(m => [...m, { rol: 'ia', texto: r.texto + (r.corte ? '\n\n(La respuesta quedó cortada.)' : '') }])
+      setMsgs(m => [...m, { rol: 'ia', texto: r.texto + (r.corte ? '\n\n(La respuesta quedó cortada.)' : ''), uso: Array.isArray(r.uso) && r.uso.length ? r.uso : undefined }])
     } catch (e) {
       setError(e.message)
       setMsgs(m => m.slice(0, -1)); setTexto(t.trim()); setAdj(a); nAdj.current = a.length
@@ -140,6 +187,7 @@ export default function Asistente() {
         </div>
         <span className="sub">{MODELOS.find(m => m[0] === modelo)[2]}</span>
       </div>
+      <Consumo clave={clave} recarga={msgs.length} />
 
       <div className="asis-chat" aria-live="polite">
         {!msgs.length && (
@@ -161,7 +209,7 @@ export default function Asistente() {
                 </div>
               )}
               <p>{m.texto}</p>
-            </> : <Texto t={m.texto} />}
+            </> : <><Texto t={m.texto} />{m.uso && <p className="asis-uso">{resumenUso(m.uso)}</p>}</>}
           </div>
         ))}
         {busy && <div className="burbuja ia pensando" aria-label="Pensando"><i /><i /><i /></div>}

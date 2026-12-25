@@ -170,13 +170,18 @@ export function crearDemo() {
   }
   return {
     login: async c => demora(!!c),
+    consumo: async () => demora({ filas: [
+      ['claude-haiku-5-5', 'hoy', 2, 9, 1300, 1500, 16000], ['claude-sonnet-5-6', 'hoy', 1, 6, 600, 1400, 14000],
+      ['claude-haiku-5-5', 'mes', 9, 40, 6000, 7000, 70000], ['claude-sonnet-5-6', 'mes', 5, 30, 3000, 7000, 70000], ['claude-opus-5-6', 'mes', 1, 6, 480, 1400, 14000],
+      ['claude-haiku-5-5', 'total', 9, 40, 6000, 7000, 70000], ['claude-sonnet-5-6', 'total', 5, 30, 3000, 7000, 70000], ['claude-opus-5-6', 'total', 1, 6, 480, 1400, 14000],
+    ].map(([modelo, periodo, preguntas, entrada, salida, cache_lectura, cache_escritura]) => ({ modelo, periodo, preguntas, entrada, salida, cache_lectura, cache_escritura })) }),
     asistente: async (_, mensajes, adjuntos, modelo) => {
       await new Promise(r => setTimeout(r, 400))
       const q = mensajes[mensajes.length - 1].texto.toLowerCase()
       if (q.includes('error')) throw new Error('El asistente no pudo responder. Inténtalo otra vez.')
       const deben = d.pedidos.filter(p => p.estado !== 'Cancelado').map(p => ({ p, debe: Math.max(p.items.reduce((s, i) => s + i.cantidad * num(i.precio_unitario), 0) - num(p.condonado) - num(p.pagado), 0) })).filter(x => x.debe > 0)
       if (q.includes('debe')) return { texto: deben.length ? `Te deben **${deben.length} pedidos**:\n${deben.slice(0, 5).map(x => `- ${x.p.cliente}: $${x.debe}`).join('\n')}` : 'Nadie te debe. 🎉' }
-      return { texto: `${adjuntos?.length ? `Recibí ${adjuntos.length} archivo${adjuntos.length > 1 ? 's' : ''}. ` : ''}Esto es una respuesta de demostración (modelo ${modelo || 'normal'}). En el panel real te contesta Claude con tus datos.` }
+      return { uso: [{ modelo: modelo === 'rapido' ? 'claude-haiku-5-5' : modelo === 'experto' ? 'claude-opus-5-6' : 'claude-sonnet-5-6', entrada: 6, salida: 500, cache_lectura: 1360, cache_escritura: 1400 }], texto: `${adjuntos?.length ? `Recibí ${adjuntos.length} archivo${adjuntos.length > 1 ? 's' : ''}. ` : ''}Esto es una respuesta de demostración (modelo ${modelo || 'normal'}). En el panel real te contesta Claude con tus datos.` }
     },
     crearSesion: async () => demora({ ok: true, token: 'dev.demo' }),
     cerrarSesion: async () => demora({ ok: true }),

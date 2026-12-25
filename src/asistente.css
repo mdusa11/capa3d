@@ -49,3 +49,14 @@
 @media (max-width: 439px) { .cabecera:has(.demo) .logo span { display: none; } }
 .asis-modelo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 12px; }
 .asis-modelo .sub { font-size: .82rem; }
+.asis-uso { margin-top: 8px !important; font-size: .74rem; color: var(--texto2); font-variant-numeric: tabular-nums; }
+.asis-consumo { margin: 0 0 14px; border: 1px solid var(--borde); border-radius: var(--r); background: var(--sup); padding: 0 14px; }
+.asis-consumo[open] { padding-bottom: 12px; }
+.asis-consumo summary { cursor: pointer; padding: 12px 0; font-weight: 600; font-size: .92rem; }
+.asis-consumo .seg { margin-bottom: 10px; }
+.asis-consumo table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+.asis-consumo th { text-align: left; font-weight: 500; color: var(--texto2); font-size: .78rem; padding: 6px 4px; border-bottom: 1px solid var(--borde); }
+.asis-consumo td { padding: 8px 4px; border-bottom: 1px solid var(--borde); }
+.asis-consumo th:not(:first-child), .asis-consumo td:not(:first-child) { text-align: right; }
+.asis-consumo tfoot td { font-weight: 700; border-bottom: 0; }
+.asis-consumo .sub { font-size: .78rem; }
