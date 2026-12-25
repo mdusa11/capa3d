@@ -47,3 +47,5 @@
 @media (min-width: 1000px) { .asis-caja { bottom: 16px; } .asis { min-height: calc(100dvh - 120px); } }
 .logo span { white-space: nowrap; }
 @media (max-width: 439px) { .cabecera:has(.demo) .logo span { display: none; } }
+.asis-modelo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 12px; }
+.asis-modelo .sub { font-size: .82rem; }

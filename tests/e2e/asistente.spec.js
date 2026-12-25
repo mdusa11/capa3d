@@ -89,4 +89,18 @@ test.describe('asistente', () => {
     await expect(page.locator('.burbuja.ia:not(.pensando)')).toContainText('Recibí 3 archivos')
     await expect(page.locator('.burbuja.yo .asis-adj')).toContainText('lista.csv')
   })
+
+  test('selector de modelo: se manda y se recuerda', async ({ page }) => {
+    await abrirApp(page); await irA(page, 'Asistente')
+    const grupo = page.getByRole('radiogroup', { name: 'Modelo' })
+    await expect(grupo.getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true')
+    await grupo.getByRole('radio', { name: 'Experto' }).click()
+    await expect(page.locator('.asis-modelo .sub')).toContainText('Opus 5.6')
+    await page.getByRole('textbox', { name: 'Pregunta' }).fill('hola')
+    await page.getByRole('button', { name: 'Enviar' }).click()
+    await expect(page.locator('.burbuja.ia:not(.pensando)')).toContainText('modelo experto')
+    await page.reload(); await irA(page, 'Asistente')
+    await expect(page.getByRole('radiogroup', { name: 'Modelo' }).getByRole('radio', { name: 'Experto' })).toHaveAttribute('aria-checked', 'true')
+    await sinProblemas(page)
+  })
 })

@@ -3,7 +3,8 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@^1.25.0'
 import { betaTool } from 'npm:@anthropic-ai/sdk@^1.25.0/helpers/beta/json-schema'
 
-const MODELO = Deno.env.get('CAPA3D_MODELO') || 'claude-opus-5-6'
+const MODELOS: Record<string, string> = { rapido: 'claude-haiku-5-5', normal: 'claude-sonnet-5-6', experto: 'claude-opus-5-6' }
+const MODELO = Deno.env.get('CAPA3D_MODELO') || MODELOS.normal
 const ORIGENES = ['https://mdusa11.github.io', 'http://localhost:4173', 'http://localhost:5173']
 const MAX_TURNOS = 40, MAX_TEXTO = 6000, MAX_ADJ = 4, MAX_IMG = 1_500_000, MAX_PDF = 5_800_000, MAX_TXT = 320_000, MAX_TOTAL = 9_000_000
 
@@ -63,7 +64,7 @@ Deno.serve(async req => {
   // deno-lint-ignore no-explicit-any
   let body: any
   try { body = await req.json() } catch { return json({ error: 'formato' }, 400, h) }
-  const { clave, mensajes, adjuntos } = body || {}
+  const { clave, mensajes, adjuntos, modelo } = body || {}
   if (typeof clave !== 'string' || !Array.isArray(mensajes) || !mensajes.length) return json({ error: 'formato' }, 400, h)
 
   // La misma RPC del panel valida la clave y trae los datos.
@@ -134,14 +135,15 @@ Deno.serve(async req => {
     run: async ({ secciones }) => JSON.stringify(Object.fromEntries(secciones.filter(s => SECCIONES.includes(s)).map(s => [s, datos[s] ?? []]))),
   })
 
+  const elegido = (typeof modelo === 'string' && MODELOS[modelo]) || MODELO
   const client = new Anthropic({ apiKey: key })
   try {
     const final = await client.beta.messages.toolRunner({
-      model: MODELO,
+      model: elegido,
       max_tokens: 16000,
       max_iterations: 8,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      // Haiku no tiene respaldo del lado del servidor ante un rechazo.
+      ...(elegido === MODELOS.rapido ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
       output_config: { effort: 'medium' },
       cache_control: { type: 'ephemeral' },
       system: `${SISTEMA}\n\nHoy es ${hoy} (hora de Guadalajara).`,

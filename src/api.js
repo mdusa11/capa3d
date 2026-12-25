@@ -57,12 +57,12 @@ const ERR_IA = {
   adjunto: 'Algún archivo es muy pesado o no es foto ni PDF.',
   pesado: 'Los archivos pesan demasiado juntos. Manda menos a la vez.',
 }
-async function asistente(c, mensajes, adjuntos) {
+async function asistente(c, mensajes, adjuntos, modelo) {
   let r
   try {
     r = await fetch(`${SUPABASE_URL}/functions/v1/capa3d-asistente`, {
       method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clave: c, mensajes, adjuntos: adjuntos?.length ? adjuntos : undefined }),
+      body: JSON.stringify({ clave: c, mensajes, adjuntos: adjuntos?.length ? adjuntos : undefined, modelo }),
     })
   } catch { throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.') }
   const d = await r.json().catch(() => ({}))

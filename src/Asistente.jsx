@@ -6,6 +6,13 @@ import { reducirFoto } from './foto'
 import { Icon } from './ui'
 
 const LS = 'capa3d_chat'
+const LS_MOD = 'capa3d_modelo'
+const MODELOS = [
+  ['rapido', 'Rápido', 'Haiku 5.5 · respuestas al instante y casi gratis'],
+  ['normal', 'Normal', 'Sonnet 5.6 · el equilibrio para el día a día'],
+  ['experto', 'Experto', 'Opus 5.6 · el más listo, para lo difícil (cuesta el doble)'],
+]
+const leerModelo = () => { try { const v = localStorage.getItem(LS_MOD); return MODELOS.some(m => m[0] === v) ? v : 'normal' } catch { return 'normal' } }
 const SUGERENCIAS = ['¿Quién me debe y cuánto?', '¿Qué tengo que entregar esta semana?', '¿Cuánto filamento me queda de cada color?', 'La primera capa no se pega a la cama, ¿qué reviso?']
 // Con sesión recordada la charla queda en el dispositivo; si no, solo en la pestaña. Al salir se borra (App › ss.set).
 const almacen = clave => (clave?.startsWith('dev.') ? localStorage : sessionStorage)
@@ -61,6 +68,8 @@ export default function Asistente() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [arrastre, setArrastre] = useState(false)
+  const [modelo, setModelo0] = useState(leerModelo)
+  const setModelo = m => { setModelo0(m); try { localStorage.setItem(LS_MOD, m) } catch {} }
   const fin = useRef(null), area = useRef(null), archivo = useRef(null)
 
   useEffect(() => { fin.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [msgs, busy])
@@ -106,7 +115,7 @@ export default function Asistente() {
     const nuevo = [...msgs, { rol: 'yo', texto: q, adj: a.map(x => (x.tipo !== 'imagen' ? { tipo: x.tipo, nombre: x.nombre } : { tipo: 'imagen', mini: x.mini })) }]
     setMsgs(nuevo); setTexto(''); setError(''); setBusy(true); setAdj([]); nAdj.current = 0
     try {
-      const r = await api.asistente(clave, nuevo.map(({ rol, texto, adj }) => ({ rol, texto, adj: adj?.length || 0 })), a.map(({ tipo, data, nombre }) => ({ tipo, data, nombre })))
+      const r = await api.asistente(clave, nuevo.map(({ rol, texto, adj }) => ({ rol, texto, adj: adj?.length || 0 })), a.map(({ tipo, data, nombre }) => ({ tipo, data, nombre })), modelo)
       setMsgs(m => [...m, { rol: 'ia', texto: r.texto + (r.corte ? '\n\n(La respuesta quedó cortada.)' : '') }])
     } catch (e) {
       setError(e.message)
@@ -124,6 +133,12 @@ export default function Asistente() {
       <div className="enc">
         <div><h1>Asistente</h1><p className="sub">Pregúntale lo que sea: tus pedidos, cobros, filamento o dudas de impresión</p></div>
         {msgs.length > 0 && <button className="btn" onClick={nueva}><Icon n="mas" s={18} />Nueva conversación</button>}
+      </div>
+      <div className="asis-modelo">
+        <div className="seg" role="radiogroup" aria-label="Modelo">
+          {MODELOS.map(([k, t]) => <button key={k} role="radio" aria-checked={modelo === k} className={modelo === k ? 'on' : ''} disabled={busy} onClick={() => setModelo(k)}>{t}</button>)}
+        </div>
+        <span className="sub">{MODELOS.find(m => m[0] === modelo)[2]}</span>
       </div>
 
       <div className="asis-chat" aria-live="polite">
