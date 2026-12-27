@@ -64,7 +64,7 @@ Deno.serve(async req => {
   // deno-lint-ignore no-explicit-any
   let body: any
   try { body = await req.json() } catch { return json({ error: 'formato' }, 400, h) }
-  const { clave, mensajes, adjuntos, modelo } = body || {}
+  const { clave, mensajes, adjuntos, modelo, esfuerzo } = body || {}
   if (typeof clave !== 'string' || !Array.isArray(mensajes) || !mensajes.length) return json({ error: 'formato' }, 400, h)
 
   // La misma RPC del panel valida la clave y trae los datos.
@@ -136,6 +136,8 @@ Deno.serve(async req => {
   })
 
   const elegido = (typeof modelo === 'string' && MODELOS[modelo]) || MODELO
+  const ESFUERZOS: Record<string, 'low' | 'medium' | 'high' | 'max'> = { bajo: 'low', medio: 'medium', alto: 'high', maximo: 'max' }
+  const effort = (typeof esfuerzo === 'string' && ESFUERZOS[esfuerzo]) || 'medium'
   const client = new Anthropic({ apiKey: key })
   type Uso = { modelo: string; elegido: string; entrada: number; salida: number; cache_lectura: number; cache_escritura: number; llamadas: number }
   const usos: Record<string, Uso> = {}
@@ -154,7 +156,7 @@ Deno.serve(async req => {
       max_iterations: 8,
       // Haiku no tiene respaldo del lado del servidor ante un rechazo.
       ...(elegido === MODELOS.rapido ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
-      output_config: { effort: 'medium' },
+      output_config: { effort },
       // Solo se cachea instrucciones + herramienta: el resultado de consultar_panel no se reenvía en la siguiente pregunta,
       // así que cachearlo cobraba la escritura (1.25×) sin volver a leerlo.
       system: [{ type: 'text', text: `${SISTEMA}\n\nHoy es ${hoy} (hora de Guadalajara).`, cache_control: { type: 'ephemeral' } }],

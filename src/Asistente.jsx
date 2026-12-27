@@ -7,16 +7,26 @@ import { Icon } from './ui'
 
 const LS = 'capa3d_chat'
 const LS_MOD = 'capa3d_modelo'
+const LS_ESF = 'capa3d_esfuerzo'
 const MODELOS = [
-  ['rapido', 'Rápido', 'Haiku 5.5 · respuestas al instante y casi gratis'],
-  ['normal', 'Normal', 'Sonnet 5.6 · el equilibrio para el día a día'],
-  ['experto', 'Experto', 'Opus 5.6 · el más listo, para lo difícil (cuesta el doble)'],
+  { k: 'rapido', t: 'Rápido', i: 'rayo', m: 'Haiku 5.5', d: 'Responde al instante y casi gratis', p: '$' },
+  { k: 'normal', t: 'Normal', i: 'diamante', m: 'Sonnet 5.6', d: 'El equilibrio para el día a día', p: '$$' },
+  { k: 'experto', t: 'Experto', i: 'corona', m: 'Opus 5.6', d: 'El más listo, para lo difícil', p: '$$$' },
 ]
+const ESFUERZOS = [
+  { k: 'bajo', t: 'Bajo', d: 'Contesta directo, sin pensarlo mucho' },
+  { k: 'medio', t: 'Medio', d: 'Piensa lo necesario (recomendado)' },
+  { k: 'alto', t: 'Alto', d: 'Revisa con más cuidado; tarda un poco más' },
+  { k: 'maximo', t: 'Máximo', d: 'Lo piensa a fondo; más lento y gasta más' },
+]
+const leerLS = (k, lista, def) => { try { const v = localStorage.getItem(k); return lista.some(x => x.k === v) ? v : def } catch { return def } }
+const guardarLS = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
+
 // Dólares por millón de tokens: entrada, salida, lectura de caché, escritura de caché (5 min).
 const PRECIOS = {
-  'claude-haiku-5-5': ['Haiku 5.5', 0.10, 0.50, 0.01, 0.125],
-  'claude-sonnet-5-6': ['Sonnet 5.6', 2, 10, 0.10, 2.5],
-  'claude-opus-5-6': ['Opus 5.6', 4, 20, 0.20, 5],
+  'claude-haiku-5-5': ['Haiku 5.5', 0.10, 0.50, 0.01, 0.125, 'rapido'],
+  'claude-sonnet-5-6': ['Sonnet 5.6', 2, 10, 0.10, 2.5, 'normal'],
+  'claude-opus-5-6': ['Opus 5.6', 4, 20, 0.20, 5, 'experto'],
 }
 const nombreModelo = id => PRECIOS[id]?.[0] || id
 const tokens = u => u.entrada + u.salida + u.cache_lectura + u.cache_escritura
@@ -27,40 +37,58 @@ const resumenUso = uso => uso.map(u => `${nombreModelo(u.modelo)} · ${num(token
 
 const PERIODOS = [['hoy', 'Hoy'], ['mes', 'Este mes'], ['total', 'Total']]
 function Consumo({ clave, recarga }) {
-  const [abierto, setAbierto] = useState(false)
   const [filas, setFilas] = useState(null)
   const [periodo, setPeriodo] = useState('mes')
   const [error, setError] = useState('')
   useEffect(() => {
-    if (!abierto) return
     let vivo = true
     api.consumo(clave).then(r => { if (vivo) { if (r?.error) setError('No se pudo leer el consumo.'); else { setFilas(r.filas || []); setError('') } } }, () => vivo && setError('No se pudo leer el consumo.'))
     return () => { vivo = false }
-  }, [abierto, clave, recarga])
+  }, [clave, recarga])
   const lista = (filas || []).filter(f => f.periodo === periodo).sort((a, b) => tokens(b) - tokens(a))
   const tot = lista.reduce((s, f) => ({ preguntas: s.preguntas + f.preguntas, tokens: s.tokens + tokens(f), costo: s.costo + (costo(f) || 0) }), { preguntas: 0, tokens: 0, costo: 0 })
+  const max = Math.max(...lista.map(f => costo(f) || 0), 1e-9)
   return (
-    <details className="asis-consumo" onToggle={e => setAbierto(e.currentTarget.open)}>
-      <summary>Consumo por modelo</summary>
-      <div className="seg" role="tablist" aria-label="Periodo">
-        {PERIODOS.map(([k, t]) => <button key={k} role="tab" aria-selected={periodo === k} className={periodo === k ? 'on' : ''} onClick={() => setPeriodo(k)}>{t}</button>)}
+    <section className="asis-consumo" aria-label="Consumo por modelo">
+      <div className="asis-consumo-enc">
+        <h2>Consumo por modelo</h2>
+        <div className="seg" role="tablist" aria-label="Periodo">
+          {PERIODOS.map(([k, t]) => <button key={k} role="tab" aria-selected={periodo === k} className={periodo === k ? 'on' : ''} onClick={() => setPeriodo(k)}>{t}</button>)}
+        </div>
       </div>
-      {error ? <p className="asis-err" role="alert">{error}</p> : !filas ? <p className="sub">Cargando…</p> : !lista.length ? <p className="sub">Sin preguntas en este periodo.</p> : (
+      {error ? <p className="asis-err" role="alert">{error}</p> : !filas ? <p className="sub">Cargando…</p> : !lista.length ? <p className="sub">Sin preguntas en este periodo.</p> : <>
+        <div className="asis-consumo-tot">
+          <b>{usd(tot.costo)}</b><span>USD · {num(tot.preguntas)} pregunta{tot.preguntas === 1 ? '' : 's'} · {num(tot.tokens)} tokens</span>
+        </div>
         <table>
           <thead><tr><th>Modelo</th><th>Preguntas</th><th>Tokens</th><th>Costo</th></tr></thead>
           <tbody>
-            {lista.map(f => <tr key={f.modelo}><td>{nombreModelo(f.modelo)}</td><td>{num(f.preguntas)}</td><td>{num(tokens(f))}</td><td>{usd(costo(f))}</td></tr>)}
+            {lista.map(f => (
+              <tr key={f.modelo}>
+                <td><span className={`asis-punto ${PRECIOS[f.modelo]?.[5] || ''}`} />{nombreModelo(f.modelo)}<span className="asis-barra" aria-hidden="true"><i className={PRECIOS[f.modelo]?.[5] || ''} style={{ width: `${Math.max(4, ((costo(f) || 0) / max) * 100)}%` }} /></span></td>
+                <td>{num(f.preguntas)}</td><td>{num(tokens(f))}</td><td>{usd(costo(f))}</td>
+              </tr>
+            ))}
           </tbody>
           {lista.length > 1 && <tfoot><tr><td>Total</td><td>{num(tot.preguntas)}</td><td>{num(tot.tokens)}</td><td>{usd(tot.costo)}</td></tr></tfoot>}
         </table>
-      )}
-      <p className="sub">Costo aproximado en dólares con la tarifa de cada modelo. Lo que te cobran de verdad sale en platform.claude.com › Usage.</p>
-    </details>
+      </>}
+      <p className="sub">Costo aproximado con la tarifa de cada modelo. Lo que te cobran de verdad sale en platform.claude.com › Usage.</p>
+    </section>
   )
 }
 
-const leerModelo = () => { try { const v = localStorage.getItem(LS_MOD); return MODELOS.some(m => m[0] === v) ? v : 'rapido' } catch { return 'rapido' } }
-const SUGERENCIAS = ['¿Quién me debe y cuánto?', '¿Qué tengo que entregar esta semana?', '¿Cuánto filamento me queda de cada color?', 'La primera capa no se pega a la cama, ¿qué reviso?']
+const SUGERENCIAS = [
+  { q: '¿Quién me debe y cuánto?', t: 'Cobros', i: 'finanzas' },
+  { q: '¿Qué tengo que entregar esta semana?', t: 'Entregas', i: 'entregas' },
+  { q: '¿Cuánto filamento me queda de cada color?', t: 'Filamento', i: 'filamento' },
+  { q: 'La primera capa no se pega a la cama, ¿qué reviso?', t: 'Impresión', i: 'cola' },
+  { q: 'Escríbeme un mensaje amable para recordarle un pago a un cliente', t: 'Mensajes', i: 'wa' },
+  { q: 'Dame 5 ideas de productos para vender en San Valentín', t: 'Ideas', i: 'asistente' },
+]
+const FASES = ['Pensando…', 'Ordenando ideas…', 'Armando la respuesta…', 'Ya casi…']
+const saludo = () => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches' }
+
 // Con sesión recordada la charla queda en el dispositivo; si no, solo en la pestaña. Al salir se borra (App › ss.set).
 const almacen = clave => (clave?.startsWith('dev.') ? localStorage : sessionStorage)
 const leer = clave => { try { const v = JSON.parse(almacen(clave).getItem(LS)); return Array.isArray(v) ? v : [] } catch { return [] } }
@@ -68,17 +96,33 @@ const leer = clave => { try { const v = JSON.parse(almacen(clave).getItem(LS)); 
 const vigente = clave => { try { return (DEMO && clave === 'demo') || (clave?.startsWith('dev.') ? localStorage.getItem('capa3d_sesion') : sessionStorage.getItem('capa3d_clave')) === clave } catch { return false } }
 const guardar = (clave, m) => { try { if (vigente(clave)) almacen(clave).setItem(LS, JSON.stringify(m.slice(-60))) } catch {} }
 
-// Markdown mínimo: párrafos, listas, **negritas** y `código`.
+// Markdown mínimo: párrafos, títulos, listas, tablas, **negritas** y `código`.
 function enLinea(t) {
   return t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((p, i) =>
     p.startsWith('**') && p.endsWith('**') && p.length > 4 ? <b key={i}>{p.slice(2, -2)}</b>
       : p.startsWith('`') && p.endsWith('`') && p.length > 2 ? <code key={i}>{p.slice(1, -1)}</code> : p)
 }
+const celdas = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
 function Texto({ t }) {
   const bloques = [], lineas = t.split('\n')
   let lista = null
   const cerrar = () => { if (lista) { bloques.push(lista.orden ? <ol key={bloques.length}>{lista.items}</ol> : <ul key={bloques.length}>{lista.items}</ul>); lista = null } }
-  for (const l of lineas) {
+  for (let i = 0; i < lineas.length; i++) {
+    const l = lineas[i]
+    if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|?[\s:|-]+\|?\s*$/.test(lineas[i + 1] || '') && lineas[i + 1].includes('-')) {
+      cerrar()
+      const cab = celdas(l), filas = []
+      i += 2
+      while (i < lineas.length && /^\s*\|.*\|\s*$/.test(lineas[i])) filas.push(celdas(lineas[i++]))
+      i--
+      bloques.push(
+        <div className="asis-tabla" key={bloques.length}><table>
+          <thead><tr>{cab.map((c, j) => <th key={j}>{enLinea(c)}</th>)}</tr></thead>
+          <tbody>{filas.map((f, j) => <tr key={j}>{f.map((c, k) => <td key={k}>{enLinea(c)}</td>)}</tr>)}</tbody>
+        </table></div>,
+      )
+      continue
+    }
     const m = l.match(/^\s*(?:([-*•])|(\d+)[.)])\s+(.*)$/)
     if (m) {
       const orden = !!m[2]
@@ -89,10 +133,30 @@ function Texto({ t }) {
     }
     cerrar()
     const s = l.replace(/^#{1,6}\s+/, '')
-    if (s.trim()) bloques.push(s !== l ? <p key={bloques.length}><b>{enLinea(s)}</b></p> : <p key={bloques.length}>{enLinea(s)}</p>)
+    if (s.trim()) bloques.push(s !== l ? <h3 key={bloques.length}>{enLinea(s)}</h3> : <p key={bloques.length}>{enLinea(s)}</p>)
   }
   cerrar()
   return bloques
+}
+
+const reducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+// Muestra la respuesta nueva como si se fuera escribiendo; un toque la completa.
+function Escribe({ t, alTerminar }) {
+  const [n, setN] = useState(() => (reducido() ? t.length : 0))
+  useEffect(() => {
+    if (n >= t.length) { alTerminar(); return }
+    const dur = Math.min(1800, Math.max(450, t.length * 7))
+    const t0 = performance.now() - (n / t.length) * dur
+    let id
+    const paso = ahora => {
+      const k = Math.min(t.length, Math.ceil(((ahora - t0) / dur) * t.length))
+      setN(k)
+      if (k < t.length) id = requestAnimationFrame(paso)
+    }
+    id = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(id)
+  }, [n >= t.length])
+  return <div onClick={() => setN(t.length)}><Texto t={t.slice(0, n)} />{n < t.length && <span className="asis-cursor" aria-hidden="true" />}</div>
 }
 
 const MAX_ADJ = 4, MAX_PDF = 4 * 1024 * 1024, MAX_TXT = 300 * 1024
@@ -106,6 +170,35 @@ const leerPdf = file => new Promise((ok, mal) => {
   r.readAsDataURL(file)
 })
 
+function Ajustes({ modelo, setModelo, esfuerzo, setEsfuerzo, cerrar }) {
+  const caja = useRef(null)
+  useEffect(() => {
+    const fuera = e => { if (!caja.current?.contains(e.target) && !e.target.closest?.('.asis-elegir')) cerrar() }
+    const esc = e => { if (e.key === 'Escape') cerrar() }
+    document.addEventListener('pointerdown', fuera); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', esc) }
+  }, [])
+  return (
+    <div className="asis-ajustes" ref={caja}>
+      <p className="asis-ajustes-t">Modelo</p>
+      <div className="asis-modelos" role="radiogroup" aria-label="Modelo">
+        {MODELOS.map(m => (
+          <button key={m.k} type="button" role="radio" aria-checked={modelo === m.k} aria-label={m.t} className={`asis-modelo-op ${m.k}${modelo === m.k ? ' on' : ''}`} onClick={() => setModelo(m.k)}>
+            <span className="asis-modelo-ico"><Icon n={m.i} s={18} /></span>
+            <span className="asis-modelo-tx"><b>{m.t}</b><small>{m.m} · {m.d}</small></span>
+            <span className="asis-precio" title="Costo relativo">{m.p}</span>
+          </button>
+        ))}
+      </div>
+      <p className="asis-ajustes-t">Esfuerzo</p>
+      <div className="seg asis-esf" role="radiogroup" aria-label="Esfuerzo">
+        {ESFUERZOS.map(e => <button key={e.k} type="button" role="radio" aria-checked={esfuerzo === e.k} className={esfuerzo === e.k ? 'on' : ''} onClick={() => setEsfuerzo(e.k)}>{e.t}</button>)}
+      </div>
+      <p className="sub asis-esf-d">{ESFUERZOS.find(e => e.k === esfuerzo).d}</p>
+    </div>
+  )
+}
+
 export default function Asistente() {
   const { clave } = useSesion()
   const [msgs, setMsgs0] = useState(() => leer(clave))
@@ -113,13 +206,36 @@ export default function Asistente() {
   const [texto, setTexto] = useState('')
   const [adj, setAdj] = useState([])
   const [busy, setBusy] = useState(false)
+  const [fase, setFase] = useState(0)
   const [error, setError] = useState('')
   const [arrastre, setArrastre] = useState(false)
-  const [modelo, setModelo0] = useState(leerModelo)
-  const setModelo = m => { setModelo0(m); try { localStorage.setItem(LS_MOD, m) } catch {} }
-  const fin = useRef(null), area = useRef(null), archivo = useRef(null)
+  const [modelo, setModelo0] = useState(() => leerLS(LS_MOD, MODELOS, 'rapido'))
+  const [esfuerzo, setEsfuerzo0] = useState(() => leerLS(LS_ESF, ESFUERZOS, 'medio'))
+  const [verAjustes, setVerAjustes] = useState(false)
+  const [verConsumo, setVerConsumo] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const [copiado, setCopiado] = useState(-1)
+  const [abajo, setAbajo] = useState(true)
+  const [escribiendo, setEscribiendo] = useState(-1)
+  const fin = useRef(null), area = useRef(null), archivo = useRef(null), corte = useRef(null), avisoT = useRef(0)
+  const m0 = MODELOS.find(m => m.k === modelo), e0 = ESFUERZOS.find(e => e.k === esfuerzo)
 
-  useEffect(() => { fin.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [msgs, busy])
+  const avisar = t => { setAviso(t); clearTimeout(avisoT.current); avisoT.current = setTimeout(() => setAviso(''), 2600) }
+  const setModelo = k => { setModelo0(k); guardarLS(LS_MOD, k); const m = MODELOS.find(x => x.k === k); avisar(`Ahora contesta ${m.m}: ${m.d.toLowerCase()}`) }
+  const setEsfuerzo = k => { setEsfuerzo0(k); guardarLS(LS_ESF, k) }
+
+  useEffect(() => { if (msgs.length || busy) fin.current?.scrollIntoView({ block: 'end', behavior: reducido() ? 'auto' : 'smooth' }) }, [msgs.length, busy])
+  useEffect(() => {
+    const o = new IntersectionObserver(([e]) => setAbajo(e.isIntersecting), { rootMargin: '0px 0px 160px 0px' })
+    if (fin.current) o.observe(fin.current)
+    return () => o.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!busy) return
+    setFase(0)
+    const id = setInterval(() => setFase(f => Math.min(f + 1, FASES.length - 1)), 2400)
+    return () => clearInterval(id)
+  }, [busy])
 
   const nAdj = useRef(0)
   const agregar = async files => {
@@ -155,69 +271,119 @@ export default function Asistente() {
     return () => document.removeEventListener('paste', f)
   }, [])
 
-  const enviar = async (t = texto) => {
+  // Manda la conversación (que termina en una pregunta mía) y agrega la respuesta.
+  const pedir = async (conv, a, alFallar) => {
+    setError(''); setBusy(true); setVerAjustes(false)
+    const ctl = new AbortController(); corte.current = ctl
+    try {
+      const r = await api.asistente(clave, conv.map(({ rol, texto, adj }) => ({ rol, texto, adj: adj?.length || 0 })), a.map(({ tipo, data, nombre }) => ({ tipo, data, nombre })), modelo, esfuerzo, ctl.signal)
+      if (ctl.signal.aborted) throw Object.assign(new Error(''), { name: 'AbortError' })
+      setMsgs(m => { setEscribiendo(m.length); return [...m, { rol: 'ia', texto: r.texto + (r.corte ? '\n\n(La respuesta quedó cortada.)' : ''), uso: Array.isArray(r.uso) && r.uso.length ? r.uso : undefined, esf: esfuerzo }] })
+    } catch (e) {
+      if (e?.name !== 'AbortError') setError(e.message)
+      alFallar()
+    }
+    corte.current = null
+    setBusy(false)
+    area.current?.focus()
+  }
+  const enviar = (t = texto) => {
     const q = t.trim() || (adj.length ? (adj.some(a => a.tipo !== 'imagen') ? 'Revisa lo que te adjunto.' : '¿Qué ves en esta foto?') : '')
     if (!q || busy) return
     const a = adj
     const nuevo = [...msgs, { rol: 'yo', texto: q, adj: a.map(x => (x.tipo !== 'imagen' ? { tipo: x.tipo, nombre: x.nombre } : { tipo: 'imagen', mini: x.mini })) }]
-    setMsgs(nuevo); setTexto(''); setError(''); setBusy(true); setAdj([]); nAdj.current = 0
-    try {
-      const r = await api.asistente(clave, nuevo.map(({ rol, texto, adj }) => ({ rol, texto, adj: adj?.length || 0 })), a.map(({ tipo, data, nombre }) => ({ tipo, data, nombre })), modelo)
-      setMsgs(m => [...m, { rol: 'ia', texto: r.texto + (r.corte ? '\n\n(La respuesta quedó cortada.)' : ''), uso: Array.isArray(r.uso) && r.uso.length ? r.uso : undefined }])
-    } catch (e) {
-      setError(e.message)
-      setMsgs(m => m.slice(0, -1)); setTexto(t.trim()); setAdj(a); nAdj.current = a.length
-    }
-    setBusy(false)
-    area.current?.focus()
+    setMsgs(nuevo); setTexto(''); setAdj([]); nAdj.current = 0
+    pedir(nuevo, a, () => { setMsgs(m => m.slice(0, -1)); setTexto(t.trim()); setAdj(a); nAdj.current = a.length })
   }
+  const otraVez = () => {
+    if (busy) return
+    const previo = msgs[msgs.length - 1]
+    const conv = msgs.slice(0, -1)
+    setMsgs(conv)
+    pedir(conv, [], () => setMsgs(m => [...m, previo]))
+  }
+  const detener = () => corte.current?.abort()
+  const copiar = async (i, t) => { try { await navigator.clipboard.writeText(t); setCopiado(i); setTimeout(() => setCopiado(c => (c === i ? -1 : c)), 1600) } catch {} }
   const tecla = e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); enviar() } }
-  const nueva = () => { if (!msgs.length || confirm('¿Borrar esta conversación y empezar otra?')) { setMsgs([]); setError(''); setAdj([]); nAdj.current = 0 } }
+  const nueva = () => { if (!msgs.length || confirm('¿Borrar esta conversación y empezar otra?')) { setMsgs([]); setError(''); setAdj([]); nAdj.current = 0; setEscribiendo(-1) } }
   const soltar = e => { e.preventDefault(); setArrastre(false); if (!busy && e.dataTransfer?.files?.length) agregar(e.dataTransfer.files) }
+  const ultimaConAdj = msgs[msgs.length - 2]?.adj?.length > 0
 
   return (
     <div className={`asis${arrastre ? ' arrastre' : ''}`} onDragOver={e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setArrastre(true) } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setArrastre(false) }} onDrop={soltar}>
-      <div className="enc">
-        <div><h1>Asistente</h1><p className="sub">Pregúntale lo que sea: tus pedidos, cobros, filamento o dudas de impresión</p></div>
-        {msgs.length > 0 && <button className="btn" onClick={nueva}><Icon n="mas" s={18} />Nueva conversación</button>}
-      </div>
-      <div className="asis-modelo">
-        <div className="seg" role="radiogroup" aria-label="Modelo">
-          {MODELOS.map(([k, t]) => <button key={k} role="radio" aria-checked={modelo === k} className={modelo === k ? 'on' : ''} disabled={busy} onClick={() => setModelo(k)}>{t}</button>)}
+      <div className="asis-enc">
+        <div className="asis-id">
+          <span className={`asis-orbe ${modelo}${busy ? ' activo' : ''}`} aria-hidden="true"><Icon n="asistente" s={22} /></span>
+          <div>
+            <h1>Asistente</h1>
+            <p className="asis-estado"><i className={busy ? 'ocupado' : ''} />{busy ? FASES[fase] : `${m0.m} · esfuerzo ${e0.t.toLowerCase()}`}</p>
+          </div>
         </div>
-        <span className="sub">{MODELOS.find(m => m[0] === modelo)[2]}</span>
+        <div className="asis-acc">
+          <button className={`icono asis-ver-consumo${verConsumo ? ' on' : ''}`} onClick={() => setVerConsumo(v => !v)} aria-label="Consumo por modelo" aria-expanded={verConsumo} title="Consumo por modelo"><Icon n="finanzas" s={20} /></button>
+          {msgs.length > 0 && <button className="btn" onClick={nueva} aria-label="Nueva conversación"><Icon n="mas" s={18} /><span className="asis-nueva-tx">Nueva</span></button>}
+        </div>
       </div>
-      <Consumo clave={clave} recarga={msgs.length} />
+      {verConsumo && <Consumo clave={clave} recarga={msgs.length} />}
 
       <div className="asis-chat" aria-live="polite">
         {!msgs.length && (
           <div className="asis-vacio">
-            <span className="asis-ico" aria-hidden="true"><Icon n="asistente" s={30} /></span>
-            <p>Lee tus pedidos, clientes, pagos, cola y filamento para contestarte. También le puedes mandar fotos, PDF o archivos de texto con el clip o pegarlos con ⌘V / Ctrl V. Solo consulta, no cambia nada ni busca en internet.</p>
-            <div className="asis-sug">{SUGERENCIAS.map(s => <button key={s} className="chip" onClick={() => enviar(s)}>{s}</button>)}</div>
+            <span className={`asis-orbe grande ${modelo}`} aria-hidden="true"><Icon n="asistente" s={34} /></span>
+            <h2>{saludo()}, ¿en qué te ayudo?</h2>
+            <p>Conozco tus pedidos, clientes, cobros, cola y filamento. También puedo ver fotos, PDF y archivos de texto.</p>
+            <div className="asis-capas" aria-hidden="true"><span>Lee tu panel</span><span>Fotos y PDF</span><span>Solo consulta</span></div>
+            <div className="asis-sug">
+              {SUGERENCIAS.map((s, i) => (
+                <button key={s.q} className="asis-sug-b" style={{ '--i': i }} onClick={() => enviar(s.q)} aria-label={s.q}>
+                  <span className="asis-sug-ico"><Icon n={s.i} s={18} /></span>
+                  <span><small>{s.t}</small>{s.q}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {msgs.map((m, i) => (
-          <div key={i} className={`burbuja ${m.rol}`}>
-            {m.rol === 'yo' ? <>
-              {(m.adj?.length > 0 || m.foto) && (
-                <div className="asis-adjs">
-                  {m.foto && !m.adj && <span className="asis-adj"><Icon n="camara" s={16} />Foto</span>}
-                  {m.adj?.map((x, j) => x.tipo !== 'imagen'
-                    ? <span key={j} className="asis-adj"><Icon n="doc" s={16} />{x.nombre}</span>
-                    : x.mini ? <img key={j} className="asis-mini" src={x.mini} alt={`Foto ${j + 1}`} /> : <span key={j} className="asis-adj"><Icon n="camara" s={16} />Foto</span>)}
+          <div key={i} className={`asis-msg ${m.rol}`}>
+            {m.rol === 'ia' && <span className="asis-av" aria-hidden="true"><Icon n="asistente" s={15} /></span>}
+            <div className="asis-cuerpo">
+              <div className={`burbuja ${m.rol}`}>
+                {m.rol === 'yo' ? <>
+                  {(m.adj?.length > 0 || m.foto) && (
+                    <div className="asis-adjs">
+                      {m.foto && !m.adj && <span className="asis-adj"><Icon n="camara" s={16} />Foto</span>}
+                      {m.adj?.map((x, j) => x.tipo !== 'imagen'
+                        ? <span key={j} className="asis-adj"><Icon n="doc" s={16} />{x.nombre}</span>
+                        : x.mini ? <img key={j} className="asis-mini" src={x.mini} alt={`Foto ${j + 1}`} /> : <span key={j} className="asis-adj"><Icon n="camara" s={16} />Foto</span>)}
+                    </div>
+                  )}
+                  <p>{m.texto}</p>
+                </> : i === escribiendo ? <Escribe t={m.texto} alTerminar={() => setEscribiendo(-1)} /> : <Texto t={m.texto} />}
+              </div>
+              {m.rol === 'ia' && i !== escribiendo && (
+                <div className="asis-acciones">
+                  <button type="button" onClick={() => copiar(i, m.texto)} aria-label="Copiar respuesta"><Icon n={copiado === i ? 'check' : 'copiar'} s={15} />{copiado === i ? 'Copiado' : 'Copiar'}</button>
+                  {i === msgs.length - 1 && !busy && !ultimaConAdj && <button type="button" onClick={otraVez}><Icon n="refrescar" s={15} />Otra respuesta</button>}
+                  {m.uso && <span className={`asis-uso ${PRECIOS[m.uso[0].modelo]?.[5] || ''}`}>{resumenUso(m.uso)}</span>}
                 </div>
               )}
-              <p>{m.texto}</p>
-            </> : <><Texto t={m.texto} />{m.uso && <p className="asis-uso">{resumenUso(m.uso)}</p>}</>}
+            </div>
           </div>
         ))}
-        {busy && <div className="burbuja ia pensando" aria-label="Pensando"><i /><i /><i /></div>}
-        <div ref={fin} />
+        {busy && (
+          <div className="asis-msg ia">
+            <span className="asis-av activo" aria-hidden="true"><Icon n="asistente" s={15} /></span>
+            <div className="burbuja ia pensando" aria-label="Pensando"><span className="asis-ondas"><i /><i /><i /></span><span className="asis-fase">{FASES[fase]}</span></div>
+          </div>
+        )}
+        <div ref={fin} className="asis-fin" />
       </div>
 
-      {error && <p className="asis-err" role="alert">{error}</p>}
-      <form className="asis-caja" onSubmit={e => { e.preventDefault(); enviar() }}>
+      {!abajo && msgs.length > 2 && <button className="asis-bajar" onClick={() => fin.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })} aria-label="Ir al final"><Icon n="abajo" s={20} /></button>}
+      {error && <div className="asis-err" role="alert"><span>{error}</span>{texto.trim() && !busy && <button className="btn" onClick={() => enviar()}><Icon n="refrescar" s={16} />Reintentar</button>}</div>}
+      <form className={`asis-caja ${modelo}`} onSubmit={e => { e.preventDefault(); busy ? detener() : enviar() }}>
+        {aviso && <div className="asis-aviso" role="status">{aviso}</div>}
+        {verAjustes && <Ajustes modelo={modelo} setModelo={setModelo} esfuerzo={esfuerzo} setEsfuerzo={setEsfuerzo} cerrar={() => setVerAjustes(false)} />}
         {adj.length > 0 && (
           <div className="asis-prevs">
             {adj.map((x, i) => (
@@ -228,11 +394,18 @@ export default function Asistente() {
             ))}
           </div>
         )}
+        <textarea ref={area} rows={1} value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={tecla} placeholder={adj.length ? 'Pregunta sobre lo que adjuntaste…' : 'Pregúntame lo que sea…'} aria-label="Pregunta" maxLength={4000} />
         <div className="asis-fila">
-          <button type="button" className="icono" onClick={() => archivo.current?.click()} aria-label="Adjuntar fotos, PDF o texto" disabled={busy || adj.length >= MAX_ADJ}><Icon n="clip" s={22} /></button>
+          <button type="button" className="icono" onClick={() => archivo.current?.click()} aria-label="Adjuntar fotos, PDF o texto" title="Adjuntar fotos, PDF o texto" disabled={busy || adj.length >= MAX_ADJ}><Icon n="clip" s={21} /></button>
           <input ref={archivo} type="file" accept="image/*,application/pdf,text/*,.txt,.csv,.tsv,.md,.json" multiple hidden onChange={e => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) agregar(f) }} />
-          <textarea ref={area} rows={1} value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={tecla} placeholder={adj.length ? 'Pregunta sobre lo que adjuntaste…' : 'Escribe tu pregunta…'} aria-label="Pregunta" maxLength={4000} />
-          <button className="btn primario asis-env" disabled={busy || (!texto.trim() && !adj.length)} aria-label="Enviar"><Icon n="enviar" s={20} /></button>
+          <button type="button" className={`asis-elegir ${modelo}${verAjustes ? ' on' : ''}`} onClick={() => setVerAjustes(v => !v)} aria-label="Modelo y esfuerzo" aria-expanded={verAjustes}>
+            <Icon n={m0.i} s={16} /><span>{m0.t}</span><small>· {e0.t}</small>
+          </button>
+          <span className="asis-espacio" />
+          {texto.length > 3500 && <span className="asis-cuenta">{texto.length}/4000</span>}
+          {busy
+            ? <button className="btn asis-env detener" aria-label="Detener" title="Detener"><Icon n="detener" s={18} /></button>
+            : <button className="btn primario asis-env" disabled={!texto.trim() && !adj.length} aria-label="Enviar"><Icon n="enviar" s={20} /></button>}
         </div>
       </form>
       {arrastre && <div className="asis-soltar" aria-hidden="true"><Icon n="clip" s={30} />Suelta aquí tus fotos, PDF o archivos de texto</div>}

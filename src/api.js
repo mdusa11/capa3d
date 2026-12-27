@@ -57,14 +57,14 @@ const ERR_IA = {
   adjunto: 'Algún archivo es muy pesado o no es foto ni PDF.',
   pesado: 'Los archivos pesan demasiado juntos. Manda menos a la vez.',
 }
-async function asistente(c, mensajes, adjuntos, modelo) {
+async function asistente(c, mensajes, adjuntos, modelo, esfuerzo, signal) {
   let r
   try {
     r = await fetch(`${SUPABASE_URL}/functions/v1/capa3d-asistente`, {
-      method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clave: c, mensajes, adjuntos: adjuntos?.length ? adjuntos : undefined, modelo }),
+      method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({ clave: c, mensajes, adjuntos: adjuntos?.length ? adjuntos : undefined, modelo, esfuerzo }),
     })
-  } catch { throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.') }
+  } catch (e) { if (e?.name === 'AbortError') throw e; throw new Error('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.') }
   const d = await r.json().catch(() => ({}))
   if (!r.ok || d.error) { const e = new Error(ERR_IA[d.error] || 'El asistente no pudo responder. Inténtalo otra vez.'); e.codigo = d.error; throw e }
   return d
