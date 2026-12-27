@@ -93,7 +93,7 @@ test.describe('asistente', () => {
   test('selector de modelo: se manda y se recuerda', async ({ page }) => {
     await abrirApp(page); await irA(page, 'Asistente')
     const grupo = page.getByRole('radiogroup', { name: 'Modelo' })
-    await expect(grupo.getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true')
+    await expect(grupo.getByRole('radio', { name: 'Rápido' })).toHaveAttribute('aria-checked', 'true')
     await grupo.getByRole('radio', { name: 'Experto' }).click()
     await expect(page.locator('.asis-modelo .sub')).toContainText('Opus 5.6')
     await page.getByRole('textbox', { name: 'Pregunta' }).fill('hola')

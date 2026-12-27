@@ -4,7 +4,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@^1.25.0'
 import { betaTool } from 'npm:@anthropic-ai/sdk@^1.25.0/helpers/beta/json-schema'
 
 const MODELOS: Record<string, string> = { rapido: 'claude-haiku-5-5', normal: 'claude-sonnet-5-6', experto: 'claude-opus-5-6' }
-const MODELO = Deno.env.get('CAPA3D_MODELO') || MODELOS.normal
+const MODELO = Deno.env.get('CAPA3D_MODELO') || MODELOS.rapido
 const ORIGENES = ['https://mdusa11.github.io', 'http://localhost:4173', 'http://localhost:5173']
 const MAX_TURNOS = 40, MAX_TEXTO = 6000, MAX_ADJ = 4, MAX_IMG = 1_500_000, MAX_PDF = 5_800_000, MAX_TXT = 320_000, MAX_TOTAL = 9_000_000
 

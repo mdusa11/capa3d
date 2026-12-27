@@ -59,7 +59,7 @@ function Consumo({ clave, recarga }) {
   )
 }
 
-const leerModelo = () => { try { const v = localStorage.getItem(LS_MOD); return MODELOS.some(m => m[0] === v) ? v : 'normal' } catch { return 'normal' } }
+const leerModelo = () => { try { const v = localStorage.getItem(LS_MOD); return MODELOS.some(m => m[0] === v) ? v : 'rapido' } catch { return 'rapido' } }
 const SUGERENCIAS = ['¿Quién me debe y cuánto?', '¿Qué tengo que entregar esta semana?', '¿Cuánto filamento me queda de cada color?', 'La primera capa no se pega a la cama, ¿qué reviso?']
 // Con sesión recordada la charla queda en el dispositivo; si no, solo en la pestaña. Al salir se borra (App › ss.set).
 const almacen = clave => (clave?.startsWith('dev.') ? localStorage : sessionStorage)
