@@ -35,45 +35,54 @@ const num = n => Math.round(n).toLocaleString('es-MX')
 const usd = n => (n == null ? '—' : `$${n < 0.01 ? n.toFixed(4) : n < 1 ? n.toFixed(3) : n.toFixed(2)}`)
 const resumenUso = uso => uso.map(u => `${nombreModelo(u.modelo)} · ${num(tokens(u))} tokens · ${usd(costo(u))}`).join(' + ')
 
-const PERIODOS = [['hoy', 'Hoy'], ['mes', 'Este mes'], ['total', 'Total']]
-function Consumo({ clave, recarga }) {
-  const [filas, setFilas] = useState(null)
-  const [periodo, setPeriodo] = useState('mes')
-  const [error, setError] = useState('')
+const corto = n => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`)
+const PERIODOS = [['hoy', 'Hoy'], ['mes', 'Mes'], ['total', 'Total']]
+const sumar = lista => lista.reduce((s, f) => ({ preguntas: s.preguntas + f.preguntas, tokens: s.tokens + tokens(f), costo: s.costo + (costo(f) || 0) }), { preguntas: 0, tokens: 0, costo: 0 })
+
+// Cierra un menú flotante al tocar fuera (salvo en su botón) o con Escape.
+function usarCierre(ref, cerrar, boton) {
   useEffect(() => {
-    let vivo = true
-    api.consumo(clave).then(r => { if (vivo) { if (r?.error) setError('No se pudo leer el consumo.'); else { setFilas(r.filas || []); setError('') } } }, () => vivo && setError('No se pudo leer el consumo.'))
-    return () => { vivo = false }
-  }, [clave, recarga])
-  const lista = (filas || []).filter(f => f.periodo === periodo).sort((a, b) => tokens(b) - tokens(a))
-  const tot = lista.reduce((s, f) => ({ preguntas: s.preguntas + f.preguntas, tokens: s.tokens + tokens(f), costo: s.costo + (costo(f) || 0) }), { preguntas: 0, tokens: 0, costo: 0 })
+    const fuera = e => { if (!ref.current?.contains(e.target) && !e.target.closest?.(boton)) cerrar() }
+    const esc = e => { if (e.key === 'Escape') cerrar() }
+    document.addEventListener('pointerdown', fuera); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', esc) }
+  }, [])
+}
+
+function Gasto({ filas, error, ultimo, cerrar }) {
+  const caja = useRef(null)
+  const [periodo, setPeriodo] = useState('mes')
+  usarCierre(caja, cerrar, '.asis-pie')
+  const lista = (filas || []).filter(f => f.periodo === periodo).sort((a, b) => (costo(b) || 0) - (costo(a) || 0))
+  const tot = sumar(lista)
   const max = Math.max(...lista.map(f => costo(f) || 0), 1e-9)
   return (
-    <section className="asis-consumo" aria-label="Consumo por modelo">
-      <div className="asis-consumo-enc">
-        <h2>Consumo por modelo</h2>
+    <section className="asis-gasto" ref={caja} aria-label="Consumo">
+      <div className="asis-gasto-enc">
+        <p className="asis-ajustes-t">Consumo</p>
         <div className="seg" role="tablist" aria-label="Periodo">
-          {PERIODOS.map(([k, t]) => <button key={k} role="tab" aria-selected={periodo === k} className={periodo === k ? 'on' : ''} onClick={() => setPeriodo(k)}>{t}</button>)}
+          {PERIODOS.map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? 'on' : ''} onClick={() => setPeriodo(k)}>{t}</button>)}
         </div>
       </div>
-      {error ? <p className="asis-err" role="alert">{error}</p> : !filas ? <p className="sub">Cargando…</p> : !lista.length ? <p className="sub">Sin preguntas en este periodo.</p> : <>
-        <div className="asis-consumo-tot">
-          <b>{usd(tot.costo)}</b><span>USD · {num(tot.preguntas)} pregunta{tot.preguntas === 1 ? '' : 's'} · {num(tot.tokens)} tokens</span>
-        </div>
-        <table>
-          <thead><tr><th>Modelo</th><th>Preguntas</th><th>Tokens</th><th>Costo</th></tr></thead>
-          <tbody>
-            {lista.map(f => (
-              <tr key={f.modelo}>
-                <td><span className={`asis-punto ${PRECIOS[f.modelo]?.[5] || ''}`} />{nombreModelo(f.modelo)}<span className="asis-barra" aria-hidden="true"><i className={PRECIOS[f.modelo]?.[5] || ''} style={{ width: `${Math.max(4, ((costo(f) || 0) / max) * 100)}%` }} /></span></td>
-                <td>{num(f.preguntas)}</td><td>{num(tokens(f))}</td><td>{usd(costo(f))}</td>
-              </tr>
-            ))}
-          </tbody>
-          {lista.length > 1 && <tfoot><tr><td>Total</td><td>{num(tot.preguntas)}</td><td>{num(tot.tokens)}</td><td>{usd(tot.costo)}</td></tr></tfoot>}
-        </table>
+      {error ? <p className="asis-err" role="alert">{error}</p> : !filas ? <p className="sub">Cargando…</p> : <>
+        <div className="asis-gasto-tot"><b>{usd(tot.costo)}</b><span>{num(tot.preguntas)} pregunta{tot.preguntas === 1 ? '' : 's'} · {corto(tot.tokens)} tokens</span></div>
+        {!lista.length ? <p className="sub">Sin preguntas en este periodo.</p> : (
+          <ul className="asis-gasto-lista">
+            {lista.map(f => {
+              const c = PRECIOS[f.modelo]?.[5] || ''
+              return (
+                <li key={f.modelo} className={c}>
+                  <span className="asis-gasto-mod"><i />{nombreModelo(f.modelo)}<small>{num(f.preguntas)} · {corto(tokens(f))}</small></span>
+                  <b>{usd(costo(f))}</b>
+                  <span className="asis-barra" aria-hidden="true"><i style={{ width: `${Math.max(3, ((costo(f) || 0) / max) * 100)}%` }} /></span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </>}
-      <p className="sub">Costo aproximado con la tarifa de cada modelo. Lo que te cobran de verdad sale en platform.claude.com › Usage.</p>
+      {ultimo && <p className="asis-gasto-ult"><span>Última respuesta</span>{resumenUso(ultimo)}</p>}
+      <p className="sub asis-gasto-nota">Costo aproximado con la tarifa de cada modelo. El cobro real está en platform.claude.com.</p>
     </section>
   )
 }
@@ -172,12 +181,7 @@ const leerPdf = file => new Promise((ok, mal) => {
 
 function Ajustes({ modelo, setModelo, esfuerzo, setEsfuerzo, cerrar }) {
   const caja = useRef(null)
-  useEffect(() => {
-    const fuera = e => { if (!caja.current?.contains(e.target) && !e.target.closest?.('.asis-elegir')) cerrar() }
-    const esc = e => { if (e.key === 'Escape') cerrar() }
-    document.addEventListener('pointerdown', fuera); document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', esc) }
-  }, [])
+  usarCierre(caja, cerrar, '.asis-elegir')
   return (
     <div className="asis-ajustes" ref={caja}>
       <p className="asis-ajustes-t">Modelo</p>
@@ -212,7 +216,9 @@ export default function Asistente() {
   const [modelo, setModelo0] = useState(() => leerLS(LS_MOD, MODELOS, 'rapido'))
   const [esfuerzo, setEsfuerzo0] = useState(() => leerLS(LS_ESF, ESFUERZOS, 'medio'))
   const [verAjustes, setVerAjustes] = useState(false)
-  const [verConsumo, setVerConsumo] = useState(false)
+  const [verGasto, setVerGasto] = useState(false)
+  const [filas, setFilas] = useState(null)
+  const [errGasto, setErrGasto] = useState('')
   const [aviso, setAviso] = useState('')
   const [copiado, setCopiado] = useState(-1)
   const [abajo, setAbajo] = useState(true)
@@ -223,6 +229,16 @@ export default function Asistente() {
   const avisar = t => { setAviso(t); clearTimeout(avisoT.current); avisoT.current = setTimeout(() => setAviso(''), 2600) }
   const setModelo = k => { setModelo0(k); guardarLS(LS_MOD, k); const m = MODELOS.find(x => x.k === k); avisar(`Ahora contesta ${m.m}: ${m.d.toLowerCase()}`) }
   const setEsfuerzo = k => { setEsfuerzo0(k); guardarLS(LS_ESF, k) }
+
+  const nIa = msgs.filter(m => m.rol === 'ia').length
+  useEffect(() => {
+    let vivo = true
+    const falla = () => vivo && setErrGasto('No se pudo leer el consumo.')
+    api.consumo(clave).then(r => { if (!vivo) return; if (r?.error) falla(); else { setFilas(r.filas || []); setErrGasto('') } }, falla)
+    return () => { vivo = false }
+  }, [clave, nIa])
+  const mes = filas && sumar(filas.filter(f => f.periodo === 'mes'))
+  const ultimo = [...msgs].reverse().find(m => m.rol === 'ia')?.uso
 
   useEffect(() => { if (msgs.length || busy) fin.current?.scrollIntoView({ block: 'end', behavior: reducido() ? 'auto' : 'smooth' }) }, [msgs.length, busy])
   useEffect(() => {
@@ -273,7 +289,7 @@ export default function Asistente() {
 
   // Manda la conversación (que termina en una pregunta mía) y agrega la respuesta.
   const pedir = async (conv, a, alFallar) => {
-    setError(''); setBusy(true); setVerAjustes(false)
+    setError(''); setBusy(true); setVerAjustes(false); setVerGasto(false)
     const ctl = new AbortController(); corte.current = ctl
     try {
       const r = await api.asistente(clave, conv.map(({ rol, texto, adj }) => ({ rol, texto, adj: adj?.length || 0 })), a.map(({ tipo, data, nombre }) => ({ tipo, data, nombre })), modelo, esfuerzo, ctl.signal)
@@ -320,11 +336,9 @@ export default function Asistente() {
           </div>
         </div>
         <div className="asis-acc">
-          <button className={`icono asis-ver-consumo${verConsumo ? ' on' : ''}`} onClick={() => setVerConsumo(v => !v)} aria-label="Consumo por modelo" aria-expanded={verConsumo} title="Consumo por modelo"><Icon n="finanzas" s={20} /></button>
           {msgs.length > 0 && <button className="btn" onClick={nueva} aria-label="Nueva conversación"><Icon n="mas" s={18} /><span className="asis-nueva-tx">Nueva</span></button>}
         </div>
       </div>
-      {verConsumo && <Consumo clave={clave} recarga={msgs.length} />}
 
       <div className="asis-chat" aria-live="polite">
         {!msgs.length && (
@@ -364,7 +378,6 @@ export default function Asistente() {
                 <div className="asis-acciones">
                   <button type="button" onClick={() => copiar(i, m.texto)} aria-label="Copiar respuesta"><Icon n={copiado === i ? 'check' : 'copiar'} s={15} />{copiado === i ? 'Copiado' : 'Copiar'}</button>
                   {i === msgs.length - 1 && !busy && !ultimaConAdj && <button type="button" onClick={otraVez}><Icon n="refrescar" s={15} />Otra respuesta</button>}
-                  {m.uso && <span className={`asis-uso ${PRECIOS[m.uso[0].modelo]?.[5] || ''}`}>{resumenUso(m.uso)}</span>}
                 </div>
               )}
             </div>
@@ -383,6 +396,7 @@ export default function Asistente() {
       {error && <div className="asis-err" role="alert"><span>{error}</span>{texto.trim() && !busy && <button className="btn" onClick={() => enviar()}><Icon n="refrescar" s={16} />Reintentar</button>}</div>}
       <form className={`asis-caja ${modelo}`} onSubmit={e => { e.preventDefault(); busy ? detener() : enviar() }}>
         {aviso && <div className="asis-aviso" role="status">{aviso}</div>}
+        {verGasto && <Gasto filas={filas} error={errGasto} ultimo={ultimo} cerrar={() => setVerGasto(false)} />}
         {verAjustes && <Ajustes modelo={modelo} setModelo={setModelo} esfuerzo={esfuerzo} setEsfuerzo={setEsfuerzo} cerrar={() => setVerAjustes(false)} />}
         {adj.length > 0 && (
           <div className="asis-prevs">
@@ -398,7 +412,7 @@ export default function Asistente() {
         <div className="asis-fila">
           <button type="button" className="icono" onClick={() => archivo.current?.click()} aria-label="Adjuntar fotos, PDF o texto" title="Adjuntar fotos, PDF o texto" disabled={busy || adj.length >= MAX_ADJ}><Icon n="clip" s={21} /></button>
           <input ref={archivo} type="file" accept="image/*,application/pdf,text/*,.txt,.csv,.tsv,.md,.json" multiple hidden onChange={e => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) agregar(f) }} />
-          <button type="button" className={`asis-elegir ${modelo}${verAjustes ? ' on' : ''}`} onClick={() => setVerAjustes(v => !v)} aria-label="Modelo y esfuerzo" aria-expanded={verAjustes}>
+          <button type="button" className={`asis-elegir ${modelo}${verAjustes ? ' on' : ''}`} onClick={() => { setVerGasto(false); setVerAjustes(v => !v) }} aria-label="Modelo y esfuerzo" aria-expanded={verAjustes}>
             <Icon n={m0.i} s={16} /><span>{m0.t}</span><small>· {e0.t}</small>
           </button>
           <span className="asis-espacio" />
@@ -407,6 +421,11 @@ export default function Asistente() {
             ? <button className="btn asis-env detener" aria-label="Detener" title="Detener"><Icon n="detener" s={18} /></button>
             : <button className="btn primario asis-env" disabled={!texto.trim() && !adj.length} aria-label="Enviar"><Icon n="enviar" s={20} /></button>}
         </div>
+        <button type="button" className={`asis-pie${verGasto ? ' on' : ''}`} onClick={() => { setVerAjustes(false); setVerGasto(v => !v) }} aria-label="Consumo" aria-expanded={verGasto}>
+          <span className="asis-pie-mes"><Icon n="finanzas" s={14} />Este mes <b>{mes ? usd(mes.costo) : '—'}</b>{mes && <small>· {corto(mes.tokens)} tokens</small>}</span>
+          {ultimo && <span className="asis-pie-ult"><span className="asis-pie-lb">Última </span>{corto(ultimo.reduce((s, u) => s + tokens(u), 0))} · {usd(ultimo.reduce((s, u) => s + (costo(u) || 0), 0))}</span>}
+          <Icon n="arriba" s={14} />
+        </button>
       </form>
       {arrastre && <div className="asis-soltar" aria-hidden="true"><Icon n="clip" s={30} />Suelta aquí tus fotos, PDF o archivos de texto</div>}
     </div>
