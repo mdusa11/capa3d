@@ -240,9 +240,18 @@ export default function Asistente() {
   const mes = filas && sumar(filas.filter(f => f.periodo === 'mes'))
   const ultimo = [...msgs].reverse().find(m => m.rol === 'ia')?.uso
 
-  useEffect(() => { if (msgs.length || busy) fin.current?.scrollIntoView({ block: 'end', behavior: reducido() ? 'auto' : 'smooth' }) }, [msgs.length, busy])
+  // El chat crece en la página; la caja es sticky al final, así que bajar al máximo deja el último mensaje justo encima.
+  const irAbajo = suave => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: suave && !reducido() ? 'smooth' : 'auto' })
+  const abajoR = useRef(true), chat = useRef(null)
+  useEffect(() => { if (msgs.length || busy) irAbajo(true) }, [msgs.length, busy])
+  // Mientras se escribe la respuesta, la sigue si estabas abajo.
   useEffect(() => {
-    const o = new IntersectionObserver(([e]) => setAbajo(e.isIntersecting), { rootMargin: '0px 0px 160px 0px' })
+    const o = new ResizeObserver(() => { if (abajoR.current && msgs.length) irAbajo(false) })
+    if (chat.current) o.observe(chat.current)
+    return () => o.disconnect()
+  }, [msgs.length])
+  useEffect(() => {
+    const o = new IntersectionObserver(([e]) => { abajoR.current = e.isIntersecting; setAbajo(e.isIntersecting) }, { rootMargin: '0px 0px -120px 0px' })
     if (fin.current) o.observe(fin.current)
     return () => o.disconnect()
   }, [])
@@ -340,7 +349,7 @@ export default function Asistente() {
         </div>
       </div>
 
-      <div className="asis-chat" aria-live="polite">
+      <div className="asis-chat" ref={chat} aria-live="polite">
         {!msgs.length && (
           <div className="asis-vacio">
             <span className={`asis-orbe grande ${modelo}`} aria-hidden="true"><Icon n="asistente" s={34} /></span>
@@ -392,9 +401,9 @@ export default function Asistente() {
         <div ref={fin} className="asis-fin" />
       </div>
 
-      {!abajo && msgs.length > 2 && <button className="asis-bajar" onClick={() => fin.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })} aria-label="Ir al final"><Icon n="abajo" s={20} /></button>}
       {error && <div className="asis-err" role="alert"><span>{error}</span>{texto.trim() && !busy && <button className="btn" onClick={() => enviar()}><Icon n="refrescar" s={16} />Reintentar</button>}</div>}
       <form className={`asis-caja ${modelo}`} onSubmit={e => { e.preventDefault(); busy ? detener() : enviar() }}>
+        {!abajo && msgs.length > 2 && !verGasto && !verAjustes && <button type="button" className="asis-bajar" onClick={() => irAbajo(true)} aria-label="Ir al final" title="Ir al final"><Icon n="abajo" s={22} /></button>}
         {aviso && <div className="asis-aviso" role="status">{aviso}</div>}
         {verGasto && <Gasto filas={filas} error={errGasto} ultimo={ultimo} cerrar={() => setVerGasto(false)} />}
         {verAjustes && <Ajustes modelo={modelo} setModelo={setModelo} esfuerzo={esfuerzo} setEsfuerzo={setEsfuerzo} cerrar={() => setVerAjustes(false)} />}

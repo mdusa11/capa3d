@@ -117,7 +117,9 @@
 .asis-esf-d { font-size: .8rem; margin-left: 2px; }
 .asis-aviso { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); z-index: 9; max-width: calc(100% - 20px); padding: 8px 14px; border-radius: 99px; background: var(--tinta); color: var(--sup); font-size: .82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--sombra); animation: asis-toast 2.6s both; pointer-events: none; }
 
-.asis-bajar { position: sticky; bottom: calc(190px + env(safe-area-inset-bottom)); align-self: center; z-index: 6; display: grid; place-items: center; width: 42px; height: 42px; margin-top: -42px; border-radius: 50%; background: var(--sup); border: 1px solid var(--borde); box-shadow: var(--sombra); color: var(--tinta); animation: asis-entra .25s both; }
+.asis-bajar { position: absolute; right: 4px; bottom: calc(100% + 12px); z-index: 6; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: #fff; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--c) 60%, #fff), var(--c) 70%); box-shadow: 0 8px 22px color-mix(in srgb, var(--c) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--c) 16%, transparent); animation: asis-pop .22s both cubic-bezier(.2, .8, .2, 1); transition: transform .15s; }
+.asis-bajar:hover { transform: translateY(-2px); }
+.asis-bajar:active { transform: scale(.92); }
 
 .asis-prevs { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 6px 2px; }
 .asis-prev { position: relative; display: inline-block; animation: asis-pop .2s both; }
@@ -177,7 +179,7 @@
   .asis-fase { color: var(--texto2); }
 }
 
-@media (min-width: 1000px) { .asis-caja { bottom: 16px; } .asis { min-height: calc(100dvh - 120px); } .asis-bajar { bottom: 140px; } }
+@media (min-width: 1000px) { .asis-caja { bottom: 16px; } .asis { min-height: calc(100dvh - 120px); } }
 @media (max-width: 400px) { .asis-nueva-tx { display: none; } }
 @media (max-width: 359px) { .asis-elegir small { display: none; } }
 .logo span { white-space: nowrap; }
