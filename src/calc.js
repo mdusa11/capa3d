@@ -208,6 +208,10 @@ export const estadoPago = ped => {
   return deb > 0 ? { tipo: 'debe', texto: `Debe ${mxn(deb)}`, deb, tot, cond, neto } : { tipo: 'pagado', texto: cond ? 'Saldado' : 'Pagado', deb: 0, tot, cond, neto }
 }
 
+// Entregados: primero los que deben, luego sin precio, al final los pagados.
+const RANGO_PAGO = { debe: 0, sin: 1, pagado: 2 }
+export const porCobro = (a, b) => RANGO_PAGO[estadoPago(a).tipo] - RANGO_PAGO[estadoPago(b).tipo] || porEntrega(a, b)
+
 // Cotizador
 export const margenObjAj = aj => num(aj?.margen_obj, 60)
 export const redondeoAj = aj => (aj?.redondeo == null ? 5 : num(aj.redondeo))

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FLUJO, ESTADOS, COLOR, avance, estadoPago, fechaLarga, porEntrega, principalDe } from './calc'
+import { FLUJO, ESTADOS, COLOR, avance, estadoPago, fechaLarga, porEntrega, porCobro, principalDe } from './calc'
 import { Icon, Estado, Alerta, Vacio, Foto, motion, AnimatePresence, useAncho } from './ui'
 import { Anillo } from './fx'
 
@@ -79,7 +79,7 @@ export default function Tablero({ datos, onAbrir, onEstado, onNuevo, onCotizar, 
       )}
       <div className="tablero" style={{ '--cols': cols.length }}>
         {cols.filter(e => !movil || e === sel).map(e => {
-          const lista = datos.pedidos.filter(p => p.estado === e).sort(porEntrega)
+          const lista = datos.pedidos.filter(p => p.estado === e).sort(e === 'Entregado' ? porCobro : porEntrega)
           return (
             <section key={e} className={`col st-${COLOR[e]}${sobre === e ? ' sobre' : ''}`}
               onDragOver={ev => { ev.preventDefault(); setSobre(e) }} onDragLeave={() => setSobre(s => (s === e ? null : s))}
